@@ -34,6 +34,15 @@ function valid(s,m,target,available){const flat=m.flat();if(flat.length!==4||new
  const minAfter=s.counts.every((c,i)=>c>low||flat.includes(i))?low+1:low;
  return flat.every(i=>s.counts[i]+1<=minAfter+1);
 }
+function resultTier(s,m){const rs=m.flat().map(i=>s.result[i]);return rs.every(r=>r==='W')?3:rs.every(r=>r==='L')?2:rs.every(r=>r===null)?1:0;}
+function waitForResults(s,m,target,available){
+ if(resultTier(s,m)!==0||!s.busy.size)return false;
+ const low=Math.min(...s.counts), nlow=s.counts.filter(c=>c===low).length;
+ const allowed=i=>s.counts[i]<target&&(nlow>=4?s.counts[i]===low:s.counts[i]<=low+1);
+ const future=[...s.busy].filter(allowed), pool=[...available].filter(allowed);
+ if(!future.length)return false;
+ return ['W','L'].some(r=>{const possible=pool.filter(i=>s.result[i]===r).concat(future);return possible.length>=4&&candidates(s,target,new Set(possible),false).some(m=>m.flat().some(i=>s.busy.has(i)));});
+}
 function candidates(s,target,available,random=false,limit=Infinity){
  const ids=(available?[...available]:Array.from({length:s.n},(_,i)=>i)).filter(i=>s.counts[i]<target);
  const low=Math.min(...s.counts), globalLow=s.counts.filter(c=>c===low).length;
@@ -55,7 +64,7 @@ function candidates(s,target,available,random=false,limit=Infinity){
    const teamBalance=Math.abs(m[0].filter(x=>s.result[x]==='W').length-m[1].filter(x=>s.result[x]==='W').length);
    const partnerPressure=m.reduce((v,[x,y])=>v+s.degree[x]+s.degree[y],0);
    const wait=p.reduce((v,i)=>v+s.last[i],0);
-   const score=random?(-repeats*20+partnerPressure*.18+Math.random()*12):(same*1000-mix*35-Math.log1p(repeats)*12-teamBalance*3);
+   const score=random?(-repeats*20+partnerPressure*.18+Math.random()*12):(resultTier(s,m)*10000-mix*35-Math.log1p(repeats)*12-teamBalance*3);
    out.push({m,score,opponents:random?0:opponentCost(s,m),wait:wait/waitScale});
   }
  }
@@ -77,29 +86,24 @@ function plan(s,target,{attempts=12,budget=180}={}){
 function validatePlan(s,target,ms){if(!Array.isArray(ms)||ms.length!==remaining(s,target))return false;const done=[];let ok=true;for(const m of ms){if(!valid(s,m,target)){ok=false;break;}apply(s,m,1);done.push(m);}for(let i=done.length-1;i>=0;i--)apply(s,done[i],-1);return ok;}
 function recommend(players,matches,target,witness){const s=model(players,matches),available=new Set(s.ids.map((_,i)=>i).filter(i=>!s.busy.has(i)));
  const decode=ms=>ms.map(m=>m.map(t=>t.map(id=>s.ids.indexOf(id))));const encode=ms=>ms.map(m=>m.map(t=>t.map(i=>s.ids[i])));
- let fallback=decode(witness||[]);if(!validatePlan(s,target,fallback))fallback=plan(s,target,{budget:450});
+ let fallback=decode(witness||[]);if(!validatePlan(s,target,fallback))fallback=plan(s,target,{attempts:30,budget:s.n<=12?450:2500});
  if(!fallback)return {error:'No verified remaining schedule. Try undoing the latest match or starting a new session.'};
  if(!fallback.length)return {error:'All scheduled games have been assigned.'};
- const options=candidates(s,target,available,false,32);if(!options.length)return {error:'Waiting for players to finish their current games.'};
- const finish=(m,tail)=>{
-  const rs=m.flat().map(i=>s.result[i]);const homogeneous=rs.every(r=>r==='W')||rs.every(r=>r==='L'), neutral=rs.every(r=>r===null);
-  // Give unfinished games a chance to produce enough winners/losers for the next match.
-  const busyEligible=[...s.busy].filter(i=>s.counts[i]<target);
-  if(!homogeneous&&!neutral&&busyEligible.length){
-   const low=Math.min(...s.counts), lowCount=s.counts.filter(c=>c===low).length;
-   const eligibleCount=i=>s.counts[i]<target&&(lowCount>=4?s.counts[i]===low:s.counts[i]<=low+1);
-   const pool=[...available].filter(eligibleCount), future=busyEligible.filter(eligibleCount);
-   if(future.length&&['W','L'].some(r=>pool.filter(i=>s.result[i]===r).length+future.length>=4))return {error:'Waiting for current results so winners and losers can be matched separately.'};
-  }
-  return {teams:encode([m])[0],plan:encode(tail)};
- };
- const sameMatch=(a,b)=>a.map(t=>key(...t)).sort().join('|')===b.map(t=>key(...t)).sort().join('|');
- const start=Date.now();
- for(const m of options){const idx=fallback.findIndex(p=>sameMatch(p,m));if(idx>=0){const tail=fallback.filter((_,i)=>i!==idx);apply(s,m,1);const ok=validatePlan(s,target,tail);apply(s,m,-1);if(ok)return finish(m,tail);}
-  if(Date.now()-start<320){apply(s,m,1);const tail=plan(s,target,{attempts:3,budget:Math.max(15,Math.min(80,320-(Date.now()-start)))});apply(s,m,-1);if(tail)return finish(m,tail);}
+ const options=candidates(s,target,available,false);if(!options.length)return {error:'Waiting for players to finish their current games.'};
+ const finish=(m,tail)=>waitForResults(s,m,target,available)?{error:'Waiting for current results so winners and losers can be matched separately.'}:{teams:encode([m])[0],plan:encode(tail)};
+ const matchKey=m=>m.map(t=>key(...t)).sort().join('|');
+ const lookup=new Map(fallback.map((m,i)=>[matchKey(m),i]));let guaranteed=null;
+ for(const m of options){const idx=lookup.get(matchKey(m));if(idx===undefined)continue;
+  const tail=fallback.filter((_,i)=>i!==idx);apply(s,m,1);const ok=validatePlan(s,target,tail);apply(s,m,-1);if(ok){guaranteed={m,tail};break;}
  }
- // Existing witness is guaranteed valid; wait rather than violate hard rules.
- if(valid(s,fallback[0],target,available))return finish(fallback[0],fallback.slice(1));
+ const start=Date.now(),budget=s.n<=12?650:400;let tried=0;
+ for(const m of options){
+  if(guaranteed&&matchKey(guaranteed.m)===matchKey(m))return finish(guaranteed.m,guaranteed.tail);
+  if(guaranteed&&(resultTier(s,m)<resultTier(s,guaranteed.m)||(s.n>12&&resultTier(s,m)===resultTier(s,guaranteed.m))))break;
+  if(tried++>=24||Date.now()-start>=budget)break;
+  apply(s,m,1);const tail=plan(s,target,{attempts:4,budget:Math.max(10,Math.min(s.n<=12?100:150,budget-(Date.now()-start)))});apply(s,m,-1);if(tail)return finish(m,tail);
+ }
+ if(guaranteed)return finish(guaranteed.m,guaranteed.tail);
  return {error:'Waiting for a valid match that preserves equal games and partner rotation.'};
 }
 function initialize(players,target){const s=model(players,[]);const p=plan(s,target,{attempts:30,budget:2500});return p?p.map(m=>m.map(t=>t.map(i=>s.ids[i]))):null;}
@@ -108,21 +112,11 @@ function continuous(players,matches,witness){
  const s=model(players,matches),available=new Set(s.ids.map((_,i)=>i).filter(i=>!s.busy.has(i)));
  if(s.degree.every(d=>d===s.n-1)){
   const options=candidates(s,Infinity,available,false,1);
-  return options.length?{teams:options[0].map(t=>t.map(i=>s.ids[i])),plan:[]}:{error:'Waiting for available players to keep game counts balanced.'};
+  if(!options.length)return {error:'Waiting for available players to keep game counts balanced.'};
+  if(waitForResults(s,options[0],Infinity,available))return {error:'Waiting for current results so winners and losers can be matched separately.'};
+  return {teams:options[0].map(t=>t.map(i=>s.ids[i])),plan:[]};
  }
- const target=rotationTarget(s.n);
- if(s.n<=12)return recommend(players,matches,target,witness);
- // Larger rosters: preserve the verified rotation and choose its best eligible match.
- // This avoids repeatedly rebuilding a hundreds-match plan on mobile devices.
- const decode=ms=>ms.map(m=>m.map(t=>t.map(id=>s.ids.indexOf(id))));
- const encode=ms=>ms.map(m=>m.map(t=>t.map(i=>s.ids[i])));
- let path=decode(witness||[]);if(!validatePlan(s,target,path))path=plan(s,target,{attempts:30,budget:2500});
- if(!path)return {error:'No verified remaining schedule. Start a new session if this persists.'};
- const choices=path.map((m,i)=>({m,i})).filter(({m})=>valid(s,m,target,available));
- const score=m=>{const rs=m.flat().map(i=>s.result[i]);const w=rs.filter(r=>r==='W').length,l=rs.filter(r=>r==='L').length;return (w===4||l===4?1000:0)-w*l*35; };
- choices.sort((a,b)=>score(b.m)-score(a.m)||opponentCost(s,a.m)-opponentCost(s,b.m)||a.m.flat().reduce((v,i)=>v+s.last[i],0)-b.m.flat().reduce((v,i)=>v+s.last[i],0));
- for(const {m,i} of choices){const tail=path.filter((_,j)=>i!==j);apply(s,m,1);const ok=validatePlan(s,target,tail);apply(s,m,-1);if(ok)return {teams:encode([m])[0],plan:encode(tail)};}
- return {error:'Waiting for a valid match that preserves partner rotation.'};
+ return recommend(players,matches,rotationTarget(s.n),witness);
 }
 const api={model,valid,apply,eligible,candidates,plan,validatePlan,recommend,initialize,rotationTarget,continuous};if(typeof module!=='undefined')module.exports=api;else root.Dinkmaxxing=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
