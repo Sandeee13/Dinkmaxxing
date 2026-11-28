@@ -2,8 +2,5 @@ services:
   - type: web
     name: dinkmaxxing
     runtime: static
-    buildCommand: echo 'Static site ready'
-    staticPublishPath: ./public
-    envVars:
-      - key: SKIP_INSTALL_DEPS
-        value: 'true'
+    buildCommand: echo "Ready"
+    staticPublishPath: .
