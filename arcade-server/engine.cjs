@@ -97,6 +97,14 @@ function intercept(p){const b=ball;if(!b)return null;const t=bounceTime(b),speed
  if(!b.bounces){if(shotCount>2)for(let i=1;i<=6;i++){const dt=t*i/7;evaluate(predict(b,dt),dt,true);}const at=predict(b,t),r=rebound(b,at),next=2*r.vz/r.g;for(let i=1;i<=6;i++){const dt=next*i/7;evaluate(predict(r,dt),t+dt,false);}if(!best)best={x:at.x,y:at.y};}
  else{for(let i=1;i<=6;i++){const dt=t*i/7;evaluate(predict(b,dt),dt,false);}if(!best)best=predict(b,t*.45);}
  return{x:clamp(best.x,-11.5,11.5),y:sign(p.team)*clamp(Math.abs(best.y),1.1,24)};}
+// Gentle positioning help, not automatic pursuit. One travel budget per ball flight.
+const assistProgress=new WeakMap();
+function assistMove(p,t,dt,receiving){
+ if(!t||!ball||dt<=0)return;
+ let a=assistProgress.get(p);if(!a||a.ball!==ball){a={ball,used:0};assistProgress.set(p,a);}
+ const limit=receiving?4.5:2.5,remaining=Math.max(0,limit-a.used);if(remaining<.005)return;
+ const x=p.x,y=p.y;move(p,t.x,t.y,dt,Math.min(receiving?11.2:5.6,remaining/dt));a.used+=Math.hypot(p.x-x,p.y-y);
+}
 function move(p,x,y,dt,speed){const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy);if(d<.005)return;const step=Math.min(d,speed*dt);p.speed=step/dt;p.moveX=dx/d;p.moveY=dy/d;p.x=clamp(p.x+dx/d*step,-12.1,12.1);p.y=sign(p.team)*clamp(sign(p.team)*(p.y+dy/d*step),.9,25);}
 function defaultDepth(pr){return pr.defaultDepth??(pr.deep[0]+pr.deep[1])/2;}
 function targetFor(p,kind,q,power,user,preview=false){const dir=-sign(p.team),op=teamPlayers(1-p.team),pr=profile(kind),a=user?aim:null;let tx=0,ty=defaultDepth(pr);
@@ -133,7 +141,7 @@ const b=ball;if(!b)return;let rec=receiver(),user=players[0];
 for(const p of active){p.speed=0;const input=humanInputs.get(p.id);if(input){
  const len=Math.hypot(input.x,input.y);
  if(len>.025){move(p,p.x+input.x*20,p.y+input.y*20,dt,14.5*Math.min(1,len)/PACE);input.manualUntil=clock+.32;}
- else if(input.assist&&clock>=input.manualUntil){const t=rec===p?intercept(p):supportPosition(p,rec,b);if(t)move(p,t.x,t.y,dt,rec===p?13.8:7);}
+ else if(input.assist&&clock>=input.manualUntil){const receiving=rec===p,t=receiving?intercept(p):supportPosition(p,rec,b);assistMove(p,t,dt,receiving);}
  }else{if(rec===p){if(b.age<.16)continue;const t=intercept(p);if(t)move(p,t.x,t.y,dt,runSpeed(p)*(clock<(p.recoverUntil||0)?.44:1));}
  else{const t=supportPosition(p,rec,b);move(p,t.x,t.y,dt,clock<(p.recoverUntil||0)?3.8:9.5);}}
 }

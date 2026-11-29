@@ -1,0 +1,1 @@
+Replace arcade.html in GitHub if already on v2.3; otherwise upload all extracted files. Existing arcade-config.js and queue manager index.html are not included and must remain unchanged. Arcade-wide zoom guards include lobby and pause. Browser/OS accessibility zoom overrides may remain available.
