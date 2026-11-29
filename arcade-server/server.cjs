@@ -1,13 +1,13 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{WebSocketServer,WebSocket}=require('ws'),makeEngine=require('./engine.cjs');
 const root=path.resolve(__dirname,'..'),rooms=new Map();
-const files={'/':'index.html','/index.html':'index.html','/logo.jpg':'logo.jpg','/arcade.html':'arcade.html','/arcade-online.js':'arcade-online.js','/arcade-config.js':'arcade-config.js'};
+const files={'/':'index.html','/index.html':'index.html','/logo.jpg':'logo.jpg','/arcade.html':'arcade.html','/arcade-online.js':'arcade-online.js','/arcade-config.js':'arcade-config.js','/Skibidinks-Kitchen-Rally.mp3':'Skibidinks-Kitchen-Rally.mp3'};
 const server=http.createServer((req,res)=>{
  let url;try{url=new URL(req.url,'http://localhost');}catch{res.writeHead(400);return res.end();}
  if(url.pathname==='/health'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({ok:true,rooms:rooms.size}));}
  if(!Object.hasOwn(files,url.pathname)||!['GET','HEAD'].includes(req.method)){res.writeHead(404);return res.end('Not found');}
- const file=files[url.pathname],type=file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.jpg')?'image/jpeg':'text/html; charset=utf-8';
- fs.stat(path.join(root,file),(e,st)=>{if(e){res.writeHead(404);return res.end('Not found');}res.writeHead(200,{'Content-Type':type,'Content-Length':st.size,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});if(req.method==='HEAD')return res.end();fs.createReadStream(path.join(root,file)).pipe(res);});
+ const file=files[url.pathname],type=file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.jpg')?'image/jpeg':file.endsWith('.mp3')?'audio/mpeg':'text/html; charset=utf-8';
+ fs.stat(path.join(root,file),(e,st)=>{if(e){res.writeHead(404);return res.end('Not found');}res.writeHead(200,{'Content-Type':type,'Content-Length':st.size,'Cache-Control':file.endsWith('.mp3')?'public, max-age=86400':'no-cache','X-Content-Type-Options':'nosniff'});if(req.method==='HEAD')return res.end();fs.createReadStream(path.join(root,file)).pipe(res);});
 });
 const wss=new WebSocketServer({server,path:'/play',maxPayload:4096,perMessageDeflate:false});
 const send=(s,m)=>{if(s&&s.readyState===WebSocket.OPEN&&s.bufferedAmount<128000)s.send(JSON.stringify(m));};
