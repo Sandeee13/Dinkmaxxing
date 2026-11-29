@@ -19,7 +19,8 @@ const error=(s,message)=>send(s,{type:'error',message});
 const name=v=>String(v||'Player').trim().replace(/[\x00-\x1f\x7f]/g,'').slice(0,20)||'Player';
 const roster=r=>r.slots.map((s,i)=>({id:i,name:s?s.name:'AI '+(i+1),human:!!s,ready:!!s?.ready}));
 function lobby(r){for(const s of r.slots)if(s)send(s.ws,{type:'lobby',code:r.code,mode:r.mode,host:r.host===s.ws,you:s.ws.slot,slots:roster(r)});}
-function leave(ws,temporary=false){const r=ws.room;if(!r)return;const id=ws.slot,slot=r.slots[id];ws.room=null;ws.slot=null;if(!slot||slot.ws!==ws)return;if(r.engine){r.engine.disconnect(id);if(temporary){slot.ws=null;slot.until=Date.now()+GRACE;}else r.slots[id]=null;}else r.slots[id]=null;if(!r.slots.some(Boolean)){rooms.delete(r.code);return;}if(r.host===ws)r.host=r.slots.find(s=>s?.ws)?.ws||null;if(!r.engine)lobby(r);}
+function rematchState(r){const connected=r.slots.filter(s=>s?.ws?.readyState===WebSocket.OPEN);const votes=connected.filter(s=>s.replay).length;for(const s of connected)send(s.ws,{type:'rematch',votes,total:connected.length,you:!!s.replay});if(!connected.length||votes!==connected.length)return;const seats=r.slots.map((s,i)=>({name:s?.ws?s.name:'AI '+(i+1),human:!!s?.ws}));r.engine=makeEngine(seats);for(const s of connected){s.replay=false;s.ws.lastMove=Date.now();s.ws.nextState=0;send(s.ws,{type:'start',you:s.ws.slot,state:r.engine.state(),code:r.code,token:s.token,at:Date.now(),rematch:true});}}
+function leave(ws,temporary=false){const r=ws.room;if(!r)return;const id=ws.slot,slot=r.slots[id];ws.room=null;ws.slot=null;if(!slot||slot.ws!==ws)return;if(r.engine){r.engine.disconnect(id);if(temporary){slot.ws=null;slot.replay=false;slot.until=Date.now()+GRACE;}else r.slots[id]=null;}else r.slots[id]=null;if(!r.slots.some(Boolean)){rooms.delete(r.code);return;}if(r.host===ws)r.host=r.slots.find(s=>s?.ws)?.ws||null;if(!r.engine)lobby(r);else if(r.engine.state().phase==='over')rematchState(r);}
 function seat(ws,r,n){const i=r.slots.findIndex(x=>!x);if(i<0||r.engine)return error(ws,'Room is full or already playing.');ws.room=r;ws.slot=i;r.slots[i]={ws,name:name(n),ready:false,token:crypto.randomBytes(24).toString('hex'),until:0};lobby(r);}
 wss.on('connection',(ws,req)=>{
  if(wss.clients.size>256){ws.close(1013,'Server busy');return;}
@@ -43,6 +44,7 @@ wss.on('connection',(ws,req)=>{
    if(m.type==='start'&&r.host===ws){const humans=r.slots.filter(Boolean);if((r.mode==='online'&&humans.length!==4)||(r.mode==='mixed'&&humans.length<2)||!humans.every(s=>s.ready))return error(ws,'Wait for all required players to be ready.');r.engine=makeEngine(roster(r));for(const s of humans)send(s.ws,{type:'start',you:s.ws.slot,state:r.engine.state(),code:r.code,token:s.token,at:Date.now()});}
    return;
   }
+  if(m.type==='rematch'&&r.engine.state().phase==='over'){r.slots[ws.slot].replay=m.ready===true;rematchState(r);return;}
   if(m.type==='input'){if(Number.isSafeInteger(m.seq)){if(m.seq<=ws.inputSeq)return;ws.inputSeq=m.seq;}ws.lastMove=now;ws.hz=[15,20,30].includes(m.hz)?m.hz:30;r.engine.input(ws.slot,m);}
   if(m.type==='shot'){if(Number.isSafeInteger(m.seq)){if(m.seq<=ws.shotSeq)return;ws.shotSeq=m.seq;}r.engine.shot(ws.slot,m,Math.min(.24,Math.max(.10,(ws.rtt/2+Math.min(160,Math.max(50,Number(m.buffer)||70))+35)*.0008)));}
  });

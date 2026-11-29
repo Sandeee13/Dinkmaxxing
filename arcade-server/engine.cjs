@@ -96,9 +96,30 @@ function incomingFast(b){return !!b&&(fastKinds.includes(b.kind)||Math.hypot(b.v
 function opportunity(p,b=ball){if(!p||!b||phase!=='rally'||b.from===p.team||b.bounces>=2)return null;let best=null,score=-Infinity;const end=Math.min(.95,bounceTime(b));for(let t=0;t<=end+.001;t+=.045){const q=predict(b,t);if(side(q.y)!==p.team||q.z<.25||q.z>8.3)continue;if(!b.bounces&&(shotCount<=2||Math.abs(q.y)<K+.1&&Math.abs(p.y)<K+.1))continue;const gap=dist(p,q);if(gap>3+Math.min(4,t*10))continue;const value=-gap-t*.9;if(value>score){score=value;best={...q,t,volley:!b.bounces};}}return best;}
 // Look ahead across the incoming flight and its first rebound, not just the contact frame.
 function futureOpportunity(p,b=ball,count=shotCount){if(!p||!b||b.from===p.team||b.bounces>=2)return null;let best=null,bestCost=Infinity;const evaluate=(segment,offset,volley)=>{const duration=Math.min(3,bounceTime(segment));if(volley&&count<=2)return;for(let i=0;i<=Math.max(1,Math.ceil(duration/.07));i++){const t=duration*i/Math.max(1,Math.ceil(duration/.07)),q=predict(segment,t),when=offset+t;if(side(q.y)!==p.team||Math.abs(q.x)>12||Math.abs(q.y)>25||q.z<.25||q.z>8.3)continue;if(volley&&Math.abs(q.y)<K+.1&&Math.abs(p.y)<K+.1)continue;const gap=dist(p,q);if(gap>3+when*runSpeed(p))continue;const cost=Math.max(0,gap-when*runSpeed(p))+.55*when;if(cost<bestCost){bestCost=cost;best={...q,t:when,volley};}}};evaluate(b,0,!b.bounces);if(!b.bounces&&b.g>0){const t=bounceTime(b),at=predict(b,t);if(side(at.y)===p.team&&Math.abs(at.x)<=X+.04&&Math.abs(at.y)<=Y+.04){evaluate(rebound(b,at),t,false);}}return best;}
-function contextKinds(p){const result=kinds.slice();if(!p||phase!=='rally'||!ball||ball.from===p.team||ball.bounces>=2)return result;const q=opportunity(p);const fast=incomingFast(ball);if(fast){result[0]='reset';result[1]='counter';}if(q&&q.z>=5.1)result[1]='smash';else if(q&&!fast&&Math.abs(p.y)<12&&Math.abs(q.y)<13&&q.z>=1.65){result[1]='speedup';if(q.volley&&Math.abs(p.y)>=K+.1&&q.z>=2.15)result[2]='roll';}return result;}
+function tacticalAllowed(p,k,b,count){
+ if(kinds.includes(k))return true;
+ if(!p||!b||b.serve||count<=2||b.bounces>=2||b.from===p.team||side(b.y)!==p.team||b.z<.25||b.z>8.3)return false;
+ const volley=!b.bounces,fast=incomingFast(b),kitchen=Math.abs(p.y)<=13&&Math.abs(b.y)<=14;
+ if(volley&&Math.abs(p.y)<K+.1)return false;
+ if(k==='smash')return b.z>=5.1;
+ if(k==='reset')return fast&&b.z<=5.1;
+ if(k==='counter')return fast&&b.z>=1.3&&b.z<5.1;
+ if(k==='speedup')return !fast&&kitchen&&b.z>=1.65&&b.z<5.1;
+ if(k==='roll')return !fast&&volley&&kitchen&&b.z>=2.15&&b.z<5.1;
+ return false;
+}
+// Evaluate each tactical shot independently, including the legal first rebound.
+function tacticalOpportunities(p,b,count){const allowed=new Set();if(!p||!b||b.serve||count<=2||b.from===p.team||b.bounces>=2)return allowed;
+ const scan=(segment,offset,bounces)=>{const duration=Math.min(3,bounceTime(segment)),n=Math.max(1,Math.ceil(duration/.055));for(let i=0;i<=n;i++){const t=duration*i/n,q=predict(segment,t),when=offset+t;if(side(q.y)!==p.team||Math.abs(q.x)>12||Math.abs(q.y)>25||q.z<.25||q.z>8.3)continue;
+ const pos={...p,x:clamp(q.x,-11.5,11.5),y:sign(p.team)*clamp(Math.abs(q.y),bounces?1.1:K+.15,24)};
+ if(dist(pos,q)>2.7||dist(p,pos)>2.7+when*runSpeed(p))continue;
+ const candidate={...b,...segment,...q,bounces};for(const k of ['reset','counter','speedup','roll','smash'])if(tacticalAllowed(pos,k,candidate,count))allowed.add(k);
+ }};scan(b,0,b.bounces);if(!b.bounces){const t=bounceTime(b),q=predict(b,t);if(side(q.y)===p.team&&Math.abs(q.x)<=X+.04&&Math.abs(q.y)<=Y+.04)scan(rebound(b,q),t,1);}return allowed;}
+function tacticalPads(p,b,count){const result=kinds.slice(),a=tacticalOpportunities(p,b,count);if(a.has('reset'))result[0]='reset';if(a.has('smash'))result[1]='smash';else if(a.has('counter'))result[1]='counter';else if(a.has('speedup'))result[1]='speedup';if(a.has('roll'))result[2]='roll';return result;}
+function contextKinds(p){return phase==='rally'?tacticalPads(p,ball,shotCount):kinds.slice();}
+
 // Explicit selection is locked at charge start, including at server contact.
-function effectiveKind(p,kind){return kind;}
+function effectiveKind(p,kind){return tacticalAllowed(p,kind,ball,shotCount)?kind:({reset:'dink',counter:'drive',speedup:'drive',roll:'drop',smash:'drive'}[kind]||kind);}
 function aiPlan(p,b){if(p.prepKind&&p.prepGeneration===shotCount)return p.prepKind;const q=opportunity(p,b)||futureOpportunity(p,b);if(!q)return null;const options=contextKinds(p);let k=aiKind(p,{...b,z:q.z});if(k==='drive'&&options[1]==='smash')k='smash';else if(k==='drive'&&options[1]==='counter')k='counter';else if(k==='drive'&&options[1]==='speedup')k=Math.random()<.45&&options[2]==='roll'?'roll':'speedup';else if(k==='dink'&&options[0]==='reset')k='reset';p.prepKind=k;p.prepGeneration=shotCount;p.prepCharge=.25;p.prepStarted=clock;return k;}
 function clearAIPrep(p){p.prepKind=null;p.prepCharge=0;p.prepGeneration=-1;}
 function contactQuality(p,k,power){const reach=dist(p,ball),moving=Math.min(1,(p.speed||0)/15),height=ball.z;let q=clamp(1-reach/5.8+.1-moving*.10-(height<.45?.13:0),.2,1);if(k==='drive'&&height<1.25)q-=.18;if(k==='dink'&&Math.abs(p.y)>13)q-=.20;if(k==='drop'&&Math.abs(p.y)<9)q-=.08;if(k==='dink'&&power>.85)q-=.12;if(k==='reset'){q+=.14*(1-moving);q-=.18*moving+Math.max(0,power-.58)*.8;if(!incomingFast(ball))q-=.12;if(height<.55)q-=.25;}if(k==='counter'){if(!incomingFast(ball))q-=.22;if(height<1.3)q-=.28;}if(k==='speedup'&&height<1.65)q-=.30;if(k==='roll'&&(ball.bounces||height<2.15||Math.abs(p.y)>13))q-=.40;if(k==='smash'&&height<5.1)q-=.45;return clamp(q,.18,1);}
@@ -111,14 +132,8 @@ function intercept(p){const b=ball;if(!b)return null;const t=bounceTime(b),speed
  if(!b.bounces){if(shotCount>2)for(let i=1;i<=6;i++){const dt=t*i/7;evaluate(predict(b,dt),dt,true);}const at=predict(b,t),r=rebound(b,at),next=2*r.vz/r.g;for(let i=1;i<=6;i++){const dt=next*i/7;evaluate(predict(r,dt),t+dt,false);}if(!best)best={x:at.x,y:at.y};}
  else{for(let i=1;i<=6;i++){const dt=t*i/7;evaluate(predict(b,dt),dt,false);}if(!best)best=predict(b,t*.45);}
  return{x:clamp(best.x,-11.5,11.5),y:sign(p.team)*clamp(Math.abs(best.y),1.1,24)};}
-// Gentle positioning help, not automatic pursuit. One travel budget per ball flight.
-const assistProgress=new WeakMap();
-function assistMove(p,t,dt,receiving){
- if(!t||!ball||dt<=0)return;
- let a=assistProgress.get(p);if(!a||a.ball!==ball){a={ball,used:0};assistProgress.set(p,a);}
- const limit=receiving?4.5:2.5,remaining=Math.max(0,limit-a.used);if(remaining<.005)return;
- const x=p.x,y=p.y;move(p,t.x,t.y,dt,Math.min(receiving?11.2:5.6,remaining/dt));a.used+=Math.hypot(p.x-x,p.y-y);
-}
+// Original full movement assist; manual input still overrides it.
+function assistMove(p,t,dt,receiving){if(t&&ball&&dt>0)move(p,t.x,t.y,dt,receiving?13.8:7);}
 function move(p,x,y,dt,speed){const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy);if(d<.005)return;const step=Math.min(d,speed*dt);p.speed=step/dt;p.moveX=dx/d;p.moveY=dy/d;p.x=clamp(p.x+dx/d*step,-12.1,12.1);p.y=sign(p.team)*clamp(sign(p.team)*(p.y+dy/d*step),.9,25);}
 function defaultDepth(pr){return pr.defaultDepth??(pr.deep[0]+pr.deep[1])/2;}
 function targetFor(p,kind,q,power,user,preview=false){const dir=-sign(p.team),op=teamPlayers(1-p.team),pr=profile(kind),a=user?aim:null;let tx=0,ty=defaultDepth(pr);
@@ -136,13 +151,13 @@ function hit(p,kind,power,user){if(!contact(p))return false;if(ball.bounces===0&
  const k=effectiveKind(p,kind);let q=contactQuality(p,k,power);
  if(!user)q+= [-.12,.05,.19][difficulty]+rand(-.08,.08);q=clamp(q,.18,1);
  if(user)showToast(q>.82?'Clean contact':q>.56?'Good contact':'Off balance');
- const target=targetFor(p,k,q,power,user);trajectory(p,target,kind,q,power,false,k);if(user)aim=null;setStatus(p.name+' · '+shotName(k));return true;
+ const target=targetFor(p,k,q,power,user);trajectory(p,target,k,q,power,false,k);if(user)aim=null;setStatus(p.name+' · '+shotName(k));return true;
 }
 function queueShot(kind,power=.5){if(paused)return;if(myServe()){if(isServeKind(kind))serveBall(kind,power);return;}if(isServeKind(kind))return;if(phase!=='rally')return;audioUnlock();if(hit(players[0],kind,power,true))return;queued={kind,power,until:clock+.96};setStatus(kind[0].toUpperCase()+kind.slice(1)+' ready for return');}
 function resetPractice(){cancelCharge();queued=null;aim=null;ball=null;shotCount=2;rally=0;receiverBall=null;practiceTarget=drill==='mixed'?kinds[Math.floor(Math.random()*4)]:drill;const u=players[0],m=players[2];u.x=practiceTarget==='serve'?4.8:0;u.y=practiceTarget==='dink'?9:practiceTarget==='lob'?11:practiceTarget==='serve'?23:20;m.x=0;m.y=practiceTarget==='dink'? -8.5:-17;u.speed=0;serverId=practiceTarget==='serve'?0:2;phase='serve';serveAt=clock+.85;u.lane=1;scoreUI();setStatus(practiceTarget==='serve'?'Practice serve · hold, aim, release':'Practice '+practiceTarget+' · incoming feed');syncPads();}
 function practiceFeed(){const p=players[2],near=practiceTarget==='dink',target={x:rand(-5,5),y:near?rand(3.8,6.5):practiceTarget==='lob'?rand(8,12):rand(15,19)};trajectory(p,target,near?'dink':'drive',1,.5);setStatus('Practice '+practiceTarget+' · return the feed');}
 function aiKind(p,b){const y=Math.abs(p.y),op=teamPlayers(1-p.team),forward=op.every(o=>Math.abs(o.y)<10.8),deep=op.every(o=>Math.abs(o.y)>13),style=p.team===0?'balanced':aiStyle,fast=Math.hypot(b.vx,b.vy)>27||['drive','smash','servePower','serveTop'].includes(b.kind);
- if(canSmash(p))return 'drive';if(fast&&b.z<3.8&&y<13&&shotCount>2)return 'reset';if(b.z<1.2)return y<12?'dink':'drop';if(shotCount===3&&style!=='banger')return Math.random()<.78?'drop':'drive';if(y<12&&deep)return 'dink';if(forward&&y<14&&b.z>1.8&&Math.random()<(style==='lobber'?.72:.23))return 'lob';if(style==='banger'&&y>8&&Math.random()<.77)return 'drive';if(style==='wall')return y<12?'dink':'drop';if(y<11)return Math.random()<(style==='dinker'?.9:.66)?'dink':'drive';return Math.random()<.65?'drop':'drive';}
+ if(canSmash(p)&&tacticalAllowed(p,'smash',b,shotCount))return 'drive';if(fast&&b.z<3.8&&y<13&&tacticalAllowed(p,'reset',b,shotCount))return 'reset';if(b.z<1.2)return y<12?'dink':'drop';if(shotCount===3&&style!=='banger')return Math.random()<.78?'drop':'drive';if(y<12&&deep)return 'dink';if(forward&&y<14&&b.z>1.8&&Math.random()<(style==='lobber'?.72:.23))return 'lob';if(style==='banger'&&y>8&&Math.random()<.77)return 'drive';if(style==='wall')return y<12?'dink':'drop';if(y<11)return Math.random()<(style==='dinker'?.9:.66)?'dink':'drive';return Math.random()<.65?'drop':'drive';}
 function supportPosition(p,rec,b){const mate=teamPlayers(p.team).find(o=>o!==p);let y=shotCount<=2?17.5:9.2,x=mode==='singles'?0:p.lane*4.8;
  if(mate){x=clamp(mate.x+(mate.x>=0?-8:8),-7.5,7.5);if(Math.abs(mate.y)>15)y=Math.min(19,Math.abs(mate.y)-1.5);}
  if(b.from===p.team){if(['drop','dink','reset'].includes(b.kind))y=8.4;else if(b.kind==='drive'&&Math.abs(p.y)>13)y=Math.max(12,Math.abs(p.y)-3.0);else if(b.kind==='lob')y=10.5;}
