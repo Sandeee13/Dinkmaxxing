@@ -1,4 +1,4 @@
-# Dinkmaxxing v2.4
+# Dinkmaxxing v2.5
 
 Upload the contents of this ZIP to the root of your GitHub repository. In Render, create a Static Site from that repository (main branch, root directory blank, build command `echo "Ready"`, publish directory `.`). Or use the included render.yaml with a Render Blueprint.
 
@@ -20,6 +20,8 @@ Active courts use an overhead court diagram, four individual name cells, blue pl
 
 Undo and New session are grouped in the top-right session options menu. Original action handlers, confirmation prompt, matchmaking and storage remain unchanged.
 
-## v2.4 sound effects
+## v2.5 sound effects
 
 Embedded original team selection WAV and supplied Huss Huss Huss MP3 for confirmed wins. No settings or sound toggle added. Audio plays only on user actions, subject to browser/device audio restrictions.
+
+Audio: original paddle tap and ascending chime, predecoded PCM via Web Audio API.
