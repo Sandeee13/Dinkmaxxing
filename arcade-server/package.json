@@ -1,6 +1,6 @@
 {
   "name": "dinkmaxxing-arcade-server",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "engines": {
     "node": ">=20"
@@ -8,7 +8,9 @@
   "scripts": {
     "start": "node server.cjs",
     "test": "node test.cjs",
-    "test:network": "node test-network.cjs"
+    "test:network": "node test-network.cjs",
+    "test:lag": "node test-lag.cjs",
+    "test:jitter": "node test-jitter.cjs"
   },
   "dependencies": {
     "ws": "8.18.3"
