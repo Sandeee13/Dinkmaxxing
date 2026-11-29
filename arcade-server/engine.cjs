@@ -11,19 +11,19 @@ let players=[],active=[],ball=null,score=[0,0],serverTeam=0,serverId=0,serveNumb
 const names=['You','Partner','Rival A','Rival B'];
 const assistEl=$('assist'), timingBar=$('timing').firstElementChild;let manualUntil=0,lastReady=null,lastTiming='',lastQueued=null,lastMeter='',swingAt=-10;
 // Charge timing is measured in real time, independent of the slower simulation pace.
-const chargeMs={dink:430,drive:650,drop:560,lob:600,smash:480,servePower:650,serveTop:580,serveSlice:540,serveLob:720};
+const chargeMs={reset:300,counter:330,speedup:320,roll:420,dink:430,drive:650,drop:560,lob:600,smash:480,servePower:650,serveTop:580,serveSlice:540,serveLob:720};
 const serveKinds=['servePower','serveTop','serveSlice','serveLob'];
 const serveNames=['Power serve','Topspin serve','Slice serve','Lob serve'];
 const isServeKind=k=>serveKinds.includes(k);
 const myServe=()=>phase==='serve'&&serverId===0;
-function padKind(slot){return myServe()?serveKinds[kinds.indexOf(slot)]:slot;}
-function shotName(k){return isServeKind(k)?serveNames[serveKinds.indexOf(k)]:k[0].toUpperCase()+k.slice(1);}
-function syncPads(){const serving=myServe(),smash=!serving&&!!(players[0]&&canSmash(players[0]));const state=serving?'serve':smash?'smash':'rally';if(state===padState)return;padState=state;shotButtons[0].parentElement.classList.toggle('serving',serving);shotButtons.forEach((el,i)=>{const label=serving?serveNames[i]:i===1&&smash?'Smash':shotName(kinds[i]);el.querySelector('.name').textContent=label;el.setAttribute('aria-label',label);el.classList.toggle('smash',i===1&&smash);});}
+function padKind(slot){return myServe()?serveKinds[kinds.indexOf(slot)]:contextKinds(players[0])[kinds.indexOf(slot)];}
+function shotName(k){return k==='speedup'?'Speed-up':k==='roll'?'Roll':isServeKind(k)?serveNames[serveKinds.indexOf(k)]:k[0].toUpperCase()+k.slice(1);}
+function syncPads(){const serving=myServe(),choices=serving?serveKinds:contextKinds(players[0]);const selected=choices.map((k,i)=>hold?.el===shotButtons[i]?hold.kind:k),state=selected.join('/');if(state===padState)return;padState=state;shotButtons[0].parentElement.classList.toggle('serving',serving);shotButtons.forEach((el,i)=>{const k=selected[i],label=shotName(k),special=!serving&&!kinds.includes(k);el.querySelector('.name').textContent=label;el.setAttribute('aria-label',label);const changed=el.dataset.context!==k;el.dataset.context=k;el.classList.toggle('smash',k==='smash');el.classList.toggle('tactical',special);if(changed){el.classList.remove('tacticalPulse');if(special){void el.offsetWidth;el.classList.add('tacticalPulse');}}});}
 let padState='';
 
 function chargeFraction(h,now=performance.now()){return h?clamp((now-h.start)/h.duration,0,1):0;}
 function cancelCharge(){if(hold){clearAimIndicator(hold.el);hold.el.classList.remove('held');hold=null;}}
-function startCharge(kind,id){if(hold||paused||!(phase==='rally'||(phase==='serve'&&serverId===0)))return false;audioUnlock();queued=null;const el=shotButtons.find(b=>padKind(b.dataset.shot)===kind);if(!el)return false;hold={kind,id,start:performance.now(),duration:chargeMs[kind==='drive'&&canSmash(players[0])?'smash':kind],el};clearAimIndicator(el);el.classList.add('held');setStatus('Charging '+shotName(effectiveKind(players[0],kind))+' · release to swing');return true;}function updateAimIndicator(el,dx=0,dy=0){if(!el)return;const max=Math.max(12,el.clientWidth/2-12),mag=Math.hypot(dx,dy),length=Math.min(max,mag*max/40),scale=mag?length/mag:0;el.style.setProperty('--aimx',`${(dx*scale).toFixed(2)}px`);el.style.setProperty('--aimy',`${(dy*scale).toFixed(2)}px`);el.style.setProperty('--aim-length',`${length.toFixed(2)}px`);el.style.setProperty('--aim-angle',`${Math.atan2(dy,dx)}rad`);}
+function startCharge(kind,id){if(hold||paused||!(phase==='rally'||(phase==='serve'&&serverId===0)))return false;audioUnlock();queued=null;const el=shotButtons.find(b=>padKind(b.dataset.shot)===kind);if(!el)return false;hold={kind,id,start:performance.now(),duration:chargeMs[kind],el};clearAimIndicator(el);el.classList.add('held');setStatus('Charging '+shotName(effectiveKind(players[0],kind))+' · release to swing');return true;}function updateAimIndicator(el,dx=0,dy=0){if(!el)return;const max=Math.max(12,el.clientWidth/2-12),mag=Math.hypot(dx,dy),length=Math.min(max,mag*max/40),scale=mag?length/mag:0;el.style.setProperty('--aimx',`${(dx*scale).toFixed(2)}px`);el.style.setProperty('--aimy',`${(dy*scale).toFixed(2)}px`);el.style.setProperty('--aim-length',`${length.toFixed(2)}px`);el.style.setProperty('--aim-angle',`${Math.atan2(dy,dx)}rad`);}
 function clearAimIndicator(el){if(!el)return;updateAimIndicator(el);el.style.setProperty('--charge','0%');}
 function releaseCharge(id){if(!hold||hold.id!==id)return;const kind=hold.kind,power=.18+.82*chargeFraction(hold);syncDragAim();cancelCharge();queueShot(kind,power);}
 
@@ -31,6 +31,9 @@ function clearMovement(){keys.clear();stick.id=null;stick.x=stick.y=0;$('knob').
 let impactNoise=null;
 let aiStyle='balanced',drill='mixed',practiceHits=0,practiceAttempts=0,practiceTarget='dink',receiverId=null,receiverBall=null,lastShot='';
 const shotProfiles={
+ counter:{speed:48,g:40,minZ:3.13,maxT:1.5,minT:.34,deep:[8,20],defaultDepth:11,bounce:.42,carry:.82,swing:1.6,trail:4,spin:.65},
+ speedup:{speed:43,g:40,minZ:3.13,maxT:1.5,minT:.32,deep:[7.5,17],defaultDepth:9.5,bounce:.36,carry:.80,swing:1.5,trail:4,spin:.8},
+ roll:{speed:31,g:48,minZ:3.26,maxT:1.8,minT:.52,deep:[7.2,15],defaultDepth:8.4,bounce:.48,carry:.68,swing:1.2,trail:3,spin:1.45},
  dink:{speed:17,g:32,minZ:3.24,maxT:1.35,minT:.62,deep:[2.0,6.2],defaultDepth:3.4,bounce:.25,carry:.27,swing:.65,trail:1},
  drive:{speed:51,g:38,minZ:3.12,maxT:1.65,minT:.35,deep:[7.8,21],defaultDepth:9.1,bounce:.41,carry:.86,swing:1.9,trail:4},
  drop:{speed:20,g:32,minZ:3.95,maxT:2.4,minT:1.12,deep:[2.8,6.6],defaultDepth:4.8,bounce:.20,carry:.20,swing:1.15,trail:1},
@@ -62,36 +65,45 @@ function resetServe(){if(mode==='practice'){resetPractice();return;}cancelCharge
 for(const p of active){const serving=p.team===serverTeam,receiver=p.team!==serverTeam&&p.lane===-srv.lane;p.x=p.lane*4.8;p.y=sign(p.team)*(p.id===serverId?23.0:receiver?21.5:serving?21:8.5);p.vx=p.vy=0;p.swingAt=-10;p.recoverUntil=0;}serveAt=clock+0.9;scoreUI();setStatus(serverId===0?'Your serve · hold, aim, release':`${srv.name} to serve`);syncPads();}
 function finishPoint(winner,reason){if(phase!=='rally')return;if(mode==='practice'){practiceAttempts++;if(winner===0)practiceHits++;phase='point';queued=null;cancelCharge();scoreUI();showToast(winner===0?'On target':'Try again');setStatus(reason);tone(winner===0?'win':'fault');nextAt=clock+1.2;return;}phase='point';queued=null;cancelCharge();best=Math.max(best,rally);const servingWins=winner===serverTeam;let msg=reason;if(servingWins){score[winner]++;if(mode==='doubles')for(const p of teamPlayers(winner))p.lane*=-1;msg+=' · point';}else if(mode==='doubles'&&serveNumber===1){serveNumber=2;serverId=teamPlayers(serverTeam).find(p=>p.id!==serverId).id;msg+=' · second serve';}else{serverTeam=1-serverTeam;serveNumber=1;serverId=rightPlayer(serverTeam).id;msg+=' · side out';}scoreUI();showToast(winner===0?'Nice!':'Rivals win rally');tone(winner===0?'win':'fault');setStatus(msg);syncPads();if(score[winner]>=7&&score[winner]-score[1-winner]>=2){phase='over';nextAt=clock+1.15;return;}nextAt=clock+1.5;}
 function solveFlight(p,target,kind,quality,power,serve=false,impactKind=kind){
- const k=impactKind==='smash'||impactKind==='reset'?impactKind:kind,pr=profile(k),g=pr.g;
+ const k=impactKind,pr=profile(k),g=pr.g;
  const start=ball?{x:ball.x,y:ball.y,z:Math.max(.25,ball.z)}:{x:p.x,y:p.y,z:2};
  const dx=target.x-start.x,dy=target.y-start.y,d=Math.hypot(dx,dy),f=-start.y/dy;
  let T=clamp(d/(pr.speed*(.75+power*.48)),pr.minT,pr.maxT);
  if(k==='dink'&&Math.abs(start.y)>12)T=Math.max(T,1.15);
  if(k==='dink'&&power>.82)T+=.24*(power-.82)/.18;
- if(k==='drop')T=Math.max(T,1.24);if(k==='reset'&&power>.72)T+=.23*(power-.72)/.28;
- if(f>0&&f<1){const minZ=pr.minZ+((k==='dink'||k==='reset')&&power>.85?.7:0);const required=Math.sqrt(Math.max(0,2*(minZ-start.z*(1-f))/(g*f*(1-f))));T=Math.max(T,required*1.015);}
- if(quality<.34&&!serve)T*=.93;
+ if(k==='drop')T=Math.max(T,1.24);const resetPop=k==='reset'?clamp((power-.58)/.42,0,1):0;if(k==='reset')T+=.48*resetPop;
+ if(f>0&&f<1){const minZ=pr.minZ+(k==='reset'?1.6*resetPop-(quality<.45?.35:0):k==='dink'&&power>.85?.7:0);const required=Math.sqrt(Math.max(0,2*(minZ-start.z*(1-f))/(g*f*(1-f))));T=Math.max(T,required*1.015);}
+ if(quality<.34&&!serve)T*=.93;if(k==='reset'&&start.z<.65&&quality<.62)T*=.91;
  const vx=dx/T,vy=dy/T,vz=(-start.z+.5*g*T*T)/T;
- return {...start,vx,vy,vz,g,kind:k,bounces:0,from:p.team,last:p.id,serve,landX:target.x,landY:target.y,landT:T,age:0,spin:pr.spin??(k==='drive'||k==='smash'?.9:k==='drop'?-.8:k==='reset'?-.95:k==='dink'?-.45:0),netPassed:false};
+ return {...start,vx,vy,vz,g,resetPop,kind:k,bounces:0,from:p.team,last:p.id,serve,landX:target.x,landY:target.y,landT:T,age:0,spin:pr.spin??(k==='drive'||k==='smash'?.9:k==='drop'?-.8:k==='reset'?-.95:k==='dink'?-.45:0),netPassed:false};
 }
 function trajectory(p,target,kind,quality,power,serve=false,impactKind=kind){
  ball=solveFlight(p,target,kind,quality,power,serve,impactKind);const k=ball.kind;
- p.prepKind=null;p.prepCharge=0;p.contactX=ball.x;p.contactY=ball.y;p.contactZ=ball.z;p.swingPower=power;p.hitFlash=clock;p.recoverUntil=clock+({drive:.28,smash:.34,drop:.13,dink:.09,reset:.07,lob:.20}[k]||.24);
+ p.prepKind=null;p.prepCharge=0;clearAIPrep(p);p.contactX=ball.x;p.contactY=ball.y;p.contactZ=ball.z;p.swingPower=power;p.hitFlash=clock;p.recoverUntil=clock+({drive:.28,smash:.34,drop:.13,dink:.09,reset:.07,counter:.11,speedup:.14,roll:.16,lob:.20}[k]||.24);
  lastShot=k;lastHitter=p.id;p.swingAt=clock;p.swingKind=k;p.forehand=ball.x>=p.x;if(p.id===0)swingAt=clock;shotCount++;rally++;phase='rally';queued=null;aiAt=clock+.14;tone(k);receiverBall=null;syncPads();
 }
 function serveTarget(p,kind,power,user){const pr=profile(kind),dir=-sign(p.team),a=user?aim:null;const depth=a?clamp(Math.abs(a.y),...pr.deep):user?(pr.deep[0]+pr.deep[1])/2:rand(...pr.deep);const x=a?clamp(-p.lane*a.x,1.2,9.2):user?5.2:rand(3.6,6.5);const extra=(power-.55)*(kind==='servePower'?6:kind==='serveTop'?3:kind==='serveLob'?3.4:2);return{x:-p.lane*x,y:dir*(depth+extra)};}
-function serveBall(kind,power=.55){if(phase!=='serve'||paused)return;audioUnlock();const p=players[serverId],user=humanInputs.has(serverId);if(!isServeKind(kind))kind=user?'servePower':aiStyle==='lobber'?'serveLob':aiStyle==='banger'?'servePower':aiStyle==='wall'?'serveSlice':serveKinds[Math.floor(Math.random()*4)];const target=serveTarget(p,kind,power,user);trajectory(p,target,kind,1,power,true);aim=null;setStatus(shotName(kind)+' · return must bounce');}
+function chooseAIServe(){return aiStyle==='lobber'?'serveLob':aiStyle==='banger'?'servePower':aiStyle==='wall'?'serveSlice':serveKinds[Math.floor(Math.random()*4)];}
+function serveBall(kind,power=.55){if(phase!=='serve'||paused)return;audioUnlock();const p=players[serverId],user=humanInputs.has(serverId);if(!isServeKind(kind))kind=user?'servePower':p.prepKind||chooseAIServe();const target=serveTarget(p,kind,power,user);trajectory(p,target,kind,1,power,true);aim=null;setStatus(shotName(kind)+' · return must bounce');}
 function predict(b,seconds){return{x:b.x+b.vx*seconds,y:b.y+b.vy*seconds,z:b.z+b.vz*seconds-.5*b.g*seconds*seconds};}
 function bounceTime(b){return Math.max(0,(b.vz+Math.sqrt(b.vz*b.vz+2*b.g*Math.max(0,b.z)))/b.g);}
 function receiver(){if(!ball)return null;const team=1-ball.from,list=teamPlayers(team);if(receiverBall===ball&&receiverId!==null)return players[receiverId];const t=ball.bounces===0?{x:ball.landX,y:ball.landY}:predict(ball,.2);let best=null,cost=Infinity;for(const p of list){const c=dist(p,t)+(p.lane*t.x<0?2.1:0);if(c<cost){cost=c;best=p;}}receiverBall=ball;receiverId=best.id;return best;}
 function legalContact(p){return !!p&&contact(p)&&!(ball.bounces===0&&Math.abs(p.y)<K+.1);}
 function canSmash(p){return legalContact(p)&&ball.z>=5.1;}
-function effectiveKind(p,kind){if(!ball)return kind;if(kind==='drive'&&canSmash(p))return 'smash';if(kind==='dink'&&ball.from!==p.team&&ball.z<4.6&&(['drive','smash','servePower','serveTop'].includes(ball.kind)||Math.hypot(ball.vx,ball.vy)>27))return 'reset';return kind;}
-function contactQuality(p,k,power){const reach=dist(p,ball),moving=Math.min(1,(p.speed||0)/15),height=ball.z;let q=clamp(1-reach/5.8+.1-moving*.10-(height<.45?.13:0),.2,1);if(k==='drive'&&height<1.25)q-=.18;if(k==='dink'&&Math.abs(p.y)>13)q-=.20;if(k==='drop'&&Math.abs(p.y)<9)q-=.08;if(k==='dink'&&power>.85)q-=.12;if(k==='reset'){q+=.10*(1-moving);if(power>.72)q-=.25*(power-.72)/.28;}return clamp(q,.18,1);}
+// A contextual option is an opportunity, not automatic contact. Sample the incoming path before its next bounce.
+const fastKinds=['drive','smash','counter','speedup','servePower','serveTop'];
+function incomingFast(b){return !!b&&(fastKinds.includes(b.kind)||Math.hypot(b.vx,b.vy)>27);}
+function opportunity(p,b=ball){if(!p||!b||phase!=='rally'||b.from===p.team||b.bounces>=2)return null;let best=null,score=-Infinity;const end=Math.min(.95,bounceTime(b));for(let t=0;t<=end+.001;t+=.045){const q=predict(b,t);if(side(q.y)!==p.team||q.z<.25||q.z>8.3)continue;if(!b.bounces&&(shotCount<=2||Math.abs(q.y)<K+.1&&Math.abs(p.y)<K+.1))continue;const gap=dist(p,q);if(gap>3+Math.min(4,t*10))continue;const value=-gap-t*.9;if(value>score){score=value;best={...q,t,volley:!b.bounces};}}return best;}
+function contextKinds(p){const result=kinds.slice();if(!p||phase!=='rally'||!ball||ball.from===p.team||ball.bounces>=2)return result;const q=opportunity(p);const fast=incomingFast(ball);if(fast){result[0]='reset';result[1]='counter';}if(q&&q.z>=5.1)result[1]='smash';else if(q&&!fast&&Math.abs(p.y)<12&&Math.abs(q.y)<13&&q.z>=1.65){result[1]='speedup';if(q.volley&&Math.abs(p.y)>=K+.1&&q.z>=2.15)result[2]='roll';}return result;}
+// Explicit selection is locked at charge start, including at server contact.
+function effectiveKind(p,kind){return kind;}
+function aiPlan(p,b){if(p.prepKind&&p.prepGeneration===shotCount)return p.prepKind;const q=opportunity(p,b);if(!q)return null;const options=contextKinds(p);let k=aiKind(p,b);if(k==='drive'&&options[1]==='smash')k='smash';else if(k==='drive'&&options[1]==='counter')k='counter';else if(k==='drive'&&options[1]==='speedup')k=Math.random()<.45&&options[2]==='roll'?'roll':'speedup';else if(k==='dink'&&options[0]==='reset')k='reset';p.prepKind=k;p.prepGeneration=shotCount;p.prepCharge=.25;p.prepStarted=clock;return k;}
+function clearAIPrep(p){p.prepKind=null;p.prepCharge=0;p.prepGeneration=-1;}
+function contactQuality(p,k,power){const reach=dist(p,ball),moving=Math.min(1,(p.speed||0)/15),height=ball.z;let q=clamp(1-reach/5.8+.1-moving*.10-(height<.45?.13:0),.2,1);if(k==='drive'&&height<1.25)q-=.18;if(k==='dink'&&Math.abs(p.y)>13)q-=.20;if(k==='drop'&&Math.abs(p.y)<9)q-=.08;if(k==='dink'&&power>.85)q-=.12;if(k==='reset'){q+=.14*(1-moving);q-=.18*moving+Math.max(0,power-.58)*.8;if(!incomingFast(ball))q-=.12;if(height<.55)q-=.25;}if(k==='counter'){if(!incomingFast(ball))q-=.22;if(height<1.3)q-=.28;}if(k==='speedup'&&height<1.65)q-=.30;if(k==='roll'&&(ball.bounces||height<2.15||Math.abs(p.y)>13))q-=.40;if(k==='smash'&&height<5.1)q-=.45;return clamp(q,.18,1);}
 
 function contact(p){if(phase!=='rally'||!ball||ball.bounces>=2||ball.from===p.team||side(ball.y)!==p.team||ball.z<.12||ball.z>8.3)return false;if(shotCount<=2&&ball.bounces===0)return false;return dist(p,ball)<(humanInputs.has(p.id)?3.0:2.7);}
 function runSpeed(p){return humanInputs.has(p.id)?13.8:p.team===0?15:[12,14.2,17][difficulty];}
-function rebound(b,at){const pr=profile(b.kind),spin=b.spin||0,soft=['dink','drop','reset'].includes(b.kind),lo=soft?(b.kind==='reset'?2.15:2.65):3.8,hi=b.kind==='lob'||b.kind==='serveLob'?14:11;return {x:at.x,y:at.y,z:0,vx:b.vx*clamp(pr.carry*(1+spin*.10),.12,.95)+(b.kind==='serveSlice'?-players[b.last].lane*3.8:0),vy:b.vy*clamp(pr.carry*(1+spin*.10),.12,.95),vz:clamp(Math.abs(b.vz-b.g*bounceTime(b))*pr.bounce*(1-spin*.08),lo,hi),g:b.g};}
+function rebound(b,at){const pr=profile(b.kind),spin=b.spin||0,soft=['dink','drop','reset'].includes(b.kind),lo=soft?(b.kind==='reset'?2.15+4*(b.resetPop||0):2.65):3.8,hi=b.kind==='lob'||b.kind==='serveLob'?14:11;return {x:at.x,y:at.y,z:0,vx:b.vx*clamp((pr.carry+(b.kind==='reset'?.22*(b.resetPop||0):0))*(1+spin*.10),.12,.95)+(b.kind==='serveSlice'?-players[b.last].lane*3.8:0),vy:b.vy*clamp((pr.carry+(b.kind==='reset'?.22*(b.resetPop||0):0))*(1+spin*.10),.12,.95),vz:clamp(Math.abs(b.vz-b.g*bounceTime(b))*pr.bounce*(1-spin*.08),lo,hi),g:b.g};}
 function intercept(p){const b=ball;if(!b)return null;const t=bounceTime(b),speed=runSpeed(p),delay=Math.max(0,(p.recoverUntil||0)-clock,humanInputs.has(p.id)?0:Math.max(0,.15-b.age));let best=null,bestCost=Infinity;
  const evaluate=(q,when,volley)=>{if(side(q.y)!==p.team||Math.abs(q.y)>24.8||Math.abs(q.x)>12||q.z<.15||q.z>7.4)return;let pos={x:clamp(q.x,-11.5,11.5),y:sign(p.team)*clamp(Math.abs(q.y),volley?K+.25:1.1,24)};if(dist(pos,q)>2.4)return;const distance=Math.max(0,dist(p,pos)-1.65),available=Math.max(0,when-delay),late=Math.max(0,distance/speed-available),cost=late*6+when*.20+distance*.012;if(cost<bestCost){bestCost=cost;best=pos;}};
  if(!b.bounces){if(shotCount>2)for(let i=1;i<=6;i++){const dt=t*i/7;evaluate(predict(b,dt),dt,true);}const at=predict(b,t),r=rebound(b,at),next=2*r.vz/r.g;for(let i=1;i<=6;i++){const dt=next*i/7;evaluate(predict(r,dt),t+dt,false);}if(!best)best={x:at.x,y:at.y};}
@@ -112,7 +124,7 @@ function targetFor(p,kind,q,power,user,preview=false){const dir=-sign(p.team),op
  // Power changes speed/arc, with a small extra depth only for aggressive overcharge.
  if((kind==='drive'||kind==='smash')&&power>.88)ty+=(power-.88)*9;
  if(kind==='lob'&&power>.93)ty+=(power-.93)*4;
- if((kind==='dink'||kind==='reset')&&power>.82)ty+=(power-.82)*2.8;
+ if(kind==='dink'&&power>.82)ty+=(power-.82)*2.8;if(kind==='reset'&&power>.58)ty+=(power-.58)*5.5;
  if(preview)return{x:tx,y:dir*ty};
  const error=(1-q)*(user?2.7:2.3)+Math.max(0,power-.9)*(kind==='drive'||kind==='smash'?5:1.8);
  if(!user&&Math.random()<(p.team===0?.04:[.09,.045,.02][difficulty])+(1-q)*.04){return Math.random()<.5?{x:Math.sign(tx||1)*rand(10.7,12),y:dir*ty}:{x:tx,y:dir*rand(22.8,24.5)};}
@@ -122,7 +134,7 @@ function hit(p,kind,power,user){if(!contact(p))return false;if(ball.bounces===0&
  const k=effectiveKind(p,kind);let q=contactQuality(p,k,power);
  if(!user)q+= [-.12,.05,.19][difficulty]+rand(-.08,.08);q=clamp(q,.18,1);
  if(user)showToast(q>.82?'Clean contact':q>.56?'Good contact':'Off balance');
- const target=targetFor(p,k,q,power,user);trajectory(p,target,kind,q,power,false,k);if(user)aim=null;setStatus(p.name+' · '+k[0].toUpperCase()+k.slice(1));return true;
+ const target=targetFor(p,k,q,power,user);trajectory(p,target,kind,q,power,false,k);if(user)aim=null;setStatus(p.name+' · '+shotName(k));return true;
 }
 function queueShot(kind,power=.5){if(paused)return;if(myServe()){if(isServeKind(kind))serveBall(kind,power);return;}if(isServeKind(kind))return;if(phase!=='rally')return;audioUnlock();if(hit(players[0],kind,power,true))return;queued={kind,power,until:clock+.96};setStatus(kind[0].toUpperCase()+kind.slice(1)+' ready for return');}
 function resetPractice(){cancelCharge();queued=null;aim=null;ball=null;shotCount=2;rally=0;receiverBall=null;practiceTarget=drill==='mixed'?kinds[Math.floor(Math.random()*4)]:drill;const u=players[0],m=players[2];u.x=practiceTarget==='serve'?4.8:0;u.y=practiceTarget==='dink'?9:practiceTarget==='lob'?11:practiceTarget==='serve'?23:20;m.x=0;m.y=practiceTarget==='dink'? -8.5:-17;u.speed=0;serverId=practiceTarget==='serve'?0:2;phase='serve';serveAt=clock+.85;u.lane=1;scoreUI();setStatus(practiceTarget==='serve'?'Practice serve · hold, aim, release':'Practice '+practiceTarget+' · incoming feed');syncPads();}
@@ -136,7 +148,7 @@ function supportPosition(p,rec,b){const mate=teamPlayers(p.team).find(o=>o!==p);
  return{x,y:sign(p.team)*y};}
 function update(dt){clock+=dt;if(toastUntil>0&&clock>=toastUntil){$('toast').style.opacity='0';toastUntil=0;}if(phase==='menu'||paused)return;if(phase==='over'){if(clock>=nextAt){paused=true;$('overlay').hidden=false;$('menuTitle').textContent=score[0]>score[1]?'Match won':'Match over';$('menuText').textContent=`${score[0]}–${score[1]} · Longest rally ${best} shots`; $('start').textContent='Play again';$('resume').hidden=true;}return;}if(phase==='point'){if(clock>=nextAt)resetServe();return;}
 if(pendingPoint){if(clock>=pendingPoint.until){const winner=pendingPoint.winner;pendingPoint=null;finishPoint(winner,'Double bounce');}return;}
-if(phase==='serve'){if(!humanInputs.has(serverId)&&clock>=serveAt){if(mode==='practice')practiceFeed();else serveBall();}return;}
+if(phase==='serve'){if(!humanInputs.has(serverId)){const p=players[serverId];if(!p.prepKind&&mode!=='practice')p.prepKind=chooseAIServe();p.prepCharge=clamp(1-(serveAt-clock)/.55,.15,1);if(clock>=serveAt){if(mode==='practice')practiceFeed();else serveBall();}}return;}
 const b=ball;if(!b)return;let rec=receiver(),user=players[0];
 for(const p of active){p.speed=0;const input=humanInputs.get(p.id);if(input){
  const len=Math.hypot(input.x,input.y);
@@ -146,30 +158,30 @@ for(const p of active){p.speed=0;const input=humanInputs.get(p.id);if(input){
  else{const t=supportPosition(p,rec,b);move(p,t.x,t.y,dt,clock<(p.recoverUntil||0)?3.8:9.5);}}
 }
 for(const p of active){const input=humanInputs.get(p.id);if(!input||!input.pending)continue;const s=input.pending;if(s.until<clock||s.rallyId!==rallyId||s.shotCount!==shotCount){input.pending=null;continue;}if(contact(p)){aim=s.aim;input.pending=null;if(hit(p,s.kind,s.power,true)){aim=null;return;}aim=null;}}
-if(clock>=aiAt&&rec&&!humanInputs.has(rec.id)&&legalContact(rec)){if(hit(rec,aiKind(rec,ball),rand(.35,.72),false))return;}
+for(const p of active)if(!humanInputs.has(p.id)){if(p!==rec)clearAIPrep(p);else{aiPlan(p,b);if(p.prepKind)p.prepCharge=clamp((clock-p.prepStarted)/.32,.25,1);}}if(clock>=aiAt&&rec&&!humanInputs.has(rec.id)&&legalContact(rec)){if(hit(rec,rec.prepKind||aiKind(rec,ball),rand(.35,.64),false))return;}
 const oldY=b.y,oldX=b.x,oldZ=b.z,oldVz=b.vz;b.age+=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt-.5*b.g*dt*dt;b.vz-=b.g*dt;const impactT=b.z<=0?clamp((oldVz+Math.sqrt(oldVz*oldVz+2*b.g*Math.max(0,oldZ)))/b.g,0,dt):Infinity;if(!b.netPassed&&oldY*b.y<=0&&Math.abs(oldY-b.y)>.001&&(-oldY/b.vy)<=impactT){b.netPassed=true;const cross=clamp(-oldY/(b.y-oldY),0,1)*dt;const netZ=oldZ+oldVz*cross-.5*b.g*cross*cross;if(netZ<NET&&Math.abs(oldX+b.vx*cross)<=10.8){finishPoint(1-b.from,'Net fault');return;}}
-if(b.z<=0){const groundT=impactT;b.x=oldX+b.vx*groundT;b.y=oldY+b.vy*groundT;b.vz=oldVz-b.g*groundT;b.z=0;if(b.bounces===0){const targetTeam=1-b.from;if(side(b.y)!==targetTeam||Math.abs(b.x)>X+.04||Math.abs(b.y)>Y+.04){finishPoint(targetTeam,'Out');return;}if(b.serve&&(Math.abs(b.y)<=K+.04||b.x*players[b.last].lane>=0)){finishPoint(targetTeam,'Service fault');return;}b.bounces=1;b.firstBounce={x:b.x,y:b.y,at:clock};const rb=rebound({...b,z:0},{x:b.x,y:b.y});b.vz=rb.vz;b.vx=rb.vx;b.vy=rb.vy;const remainder=dt-groundT;b.x+=b.vx*remainder;b.y+=b.vy*remainder;b.z=Math.max(0,b.vz*remainder-.5*b.g*remainder*remainder);b.vz-=b.g*remainder;if(mode==='practice'&&b.from===0){const correct=practiceTarget==='serve'?b.serve:drill==='mixed'||b.kind===practiceTarget||(practiceTarget==='drive'&&b.kind==='smash')||(practiceTarget==='dink'&&b.kind==='reset');tone('bounce1');finishPoint(correct?0:1,correct?'Legal landing':'Use the selected drill shot');return;}tone('bounce1');setStatus(rec===user?'First bounce · return now':'First bounce · rally');}else{b.bounces=2;b.secondBounce={x:b.x,y:b.y,at:clock};tone('bounce2');pendingPoint={winner:b.from,until:clock+.14};setStatus('Second bounce');return;}}
+if(b.z<=0){const groundT=impactT;b.x=oldX+b.vx*groundT;b.y=oldY+b.vy*groundT;b.vz=oldVz-b.g*groundT;b.z=0;if(b.bounces===0){const targetTeam=1-b.from;if(side(b.y)!==targetTeam||Math.abs(b.x)>X+.04||Math.abs(b.y)>Y+.04){finishPoint(targetTeam,'Out');return;}if(b.serve&&(Math.abs(b.y)<=K+.04||b.x*players[b.last].lane>=0)){finishPoint(targetTeam,'Service fault');return;}b.bounces=1;b.firstBounce={x:b.x,y:b.y,at:clock};const rb=rebound({...b,z:0},{x:b.x,y:b.y});b.vz=rb.vz;b.vx=rb.vx;b.vy=rb.vy;const remainder=dt-groundT;b.x+=b.vx*remainder;b.y+=b.vy*remainder;b.z=Math.max(0,b.vz*remainder-.5*b.g*remainder*remainder);b.vz-=b.g*remainder;if(mode==='practice'&&b.from===0){const correct=practiceTarget==='serve'?b.serve:drill==='mixed'||b.kind===practiceTarget||(practiceTarget==='drive'&&['smash','counter','speedup'].includes(b.kind))||(practiceTarget==='dink'&&b.kind==='reset')||(practiceTarget==='drop'&&b.kind==='roll');tone('bounce1');finishPoint(correct?0:1,correct?'Legal landing':'Use the selected drill shot');return;}tone('bounce1');setStatus(rec===user?'First bounce · return now':'First bounce · rally');}else{b.bounces=2;b.secondBounce={x:b.x,y:b.y,at:clock};tone('bounce2');pendingPoint={winner:b.from,until:clock+.14};setStatus('Second bounce');return;}}
 if(Math.abs(b.x)>27||Math.abs(b.y)>38){finishPoint(b.bounces?b.from:1-b.from,'Out');return;}
 if(hold)setStatus(legalContact(user)?'Release now · ball in reach':'Charging '+effectiveKind(user,hold.kind)+' · release to swing');else if(rec===user&&legalContact(user)&&!queued)setStatus('Ball in reach · release your shot');else if(rec===user&&!queued&&ball.from!==0)setStatus(shotCount<=2&&!ball.bounces?'Let it bounce first':'Incoming · move to the ball');}
 
 syncPads=()=>{};scoreUI=()=>{};audioUnlock=()=>{};tone=k=>{eventSeq++;eventKind=k;};showToast=t=>{toast=t;};setStatus=t=>{status=t;};cancelCharge=()=>{hold=null;};
-const oldReset=resetServe;resetServe=()=>{pendingPoint=null;rallyId++;history.length=0;lastHistory=-1;for(const v of humanInputs.values())v.pending=null;for(const p of players){p.prepKind=null;p.prepCharge=0;p.swingAt=-10;}toast='';oldReset();};
+const oldReset=resetServe;resetServe=()=>{pendingPoint=null;rallyId++;history.length=0;lastHistory=-1;for(const v of humanInputs.values())v.pending=null;for(const p of players){clearAIPrep(p);p.swingAt=-10;}toast='';oldReset();};
 players=slots.map((s,id)=>({id,name:s.name,team:id<2?0:1,lane:(id%2===0?1:-1)*sign(id<2?0:1),x:0,y:0,vx:0,vy:0}));
 active=players.slice();mode='doubles';difficulty=1;PACE=.8;serverTeam=0;serverId=0;serveNumber=2;score=[0,0];
 for(let id=0;id<4;id++)if(slots[id].human)humanInputs.set(id,{x:0,y:0,assist:true,manualUntil:0,pending:null});
 resetServe();
-const validKinds=new Set(kinds.concat(serveKinds));
+const validKinds=new Set(kinds.concat(serveKinds,['reset','counter','speedup','roll','smash']));
 function remember(){if(phase!=='rally'||!ball||ball.bounces>=2||clock-lastHistory<.014)return;lastHistory=clock;history.push({clock,rallyId,shotCount,ball:{...ball},players:players.map(p=>({...p}))});while(history.length>32||history[0].clock<clock-.32)history.shift();}
 function lagHit(p,k,power,target,shown,maxAge){if(!ball||phase!=='rally'||!Number.isFinite(shown)||shown>clock+.04||clock-shown>maxAge+.03)return false;const candidates=history.filter(h=>h.rallyId===rallyId&&h.shotCount===shotCount&&clock-h.clock<=maxAge&&Math.abs(h.clock-shown)<=.045).sort((a,b)=>Math.abs(a.clock-shown)-Math.abs(b.clock-shown));for(const h of candidates){const old=ball,oldPos={x:p.x,y:p.y,speed:p.speed};ball=h.ball;Object.assign(p,{x:h.players[p.id].x,y:h.players[p.id].y,speed:h.players[p.id].speed});if(!legalContact(p)){ball=old;Object.assign(p,oldPos);continue;}aim=target;const ok=hit(p,k,power,true);Object.assign(p,oldPos);aim=null;if(!ok)ball=old;else pendingPoint=null;return ok;}return false;}const number=(v,fallback=0)=>typeof v==='number'&&Number.isFinite(v)?v:fallback;
 return {
  step(dt){if(phase==='over')return;update(dt*PACE);remember();if(phase!==lastPhase){if(phase!=='rally')for(const v of humanInputs.values())v.pending=null;lastPhase=phase;}},
- input(id,m){const v=humanInputs.get(id);if(!v)return;v.x=clamp(number(m.x),-1,1);v.y=clamp(number(m.y),-1,1);v.assist=m.assist!==false;const p=players[id];p.prepKind=validKinds.has(m.prep)&&((phase==='serve'&&serverId===id&&isServeKind(m.prep))||(phase==='rally'&&!isServeKind(m.prep)))?effectiveKind(p,m.prep):null;p.prepCharge=p.prepKind?clamp(number(m.charge),0,1):0;},
+ input(id,m){const v=humanInputs.get(id);if(!v)return;v.x=clamp(number(m.x),-1,1);v.y=clamp(number(m.y),-1,1);v.assist=m.assist!==false;const p=players[id];p.prepKind=validKinds.has(m.prep)&&((phase==='serve'&&serverId===id&&isServeKind(m.prep))||(phase==='rally'&&!isServeKind(m.prep)))?m.prep:null;p.prepCharge=p.prepKind?clamp(number(m.charge),0,1):0;},
  shot(id,m,maxAge=.12){const v=humanInputs.get(id);if(!v||!validKinds.has(m.kind))return;if(m.rallyId!==undefined&&m.rallyId!==rallyId)return;if(m.shotCount!==undefined&&m.shotCount!==shotCount)return;const p=players[id];p.prepKind=null;p.prepCharge=0;const k=m.kind,power=clamp(number(m.power,.5),.18,1),target=m.aim&&typeof m.aim==='object'?{x:clamp(number(m.aim.x),-10,10),y:-sign(p.team)*clamp(Math.abs(number(m.aim.y)),1.5,22)}:null;
   if(phase==='serve'&&id===serverId&&isServeKind(k)){aim=target;serveBall(k,power);aim=null;}
   else if(phase==='rally'&&!isServeKind(k)){if(lagHit(p,k,power,target,m.viewClock,clamp(maxAge,.06,.24)))return;if(pendingPoint)return;if(contact(p)){aim=target;hit(p,k,power,true);aim=null;}else v.pending={kind:k,power,aim:target,until:clock+.96,rallyId,shotCount};}
  },
- reconnect(id,name){humanInputs.set(id,{x:0,y:0,assist:true,manualUntil:0,pending:null});players[id].name=name;players[id].prepKind=null;players[id].prepCharge=0;},
- disconnect(id){humanInputs.delete(id);players[id].prepKind=null;players[id].prepCharge=0;players[id].name='AI '+(id+1);},
+ reconnect(id,name){humanInputs.set(id,{x:0,y:0,assist:true,manualUntil:0,pending:null});players[id].name=name;clearAIPrep(players[id]);},
+ disconnect(id){humanInputs.delete(id);clearAIPrep(players[id]);players[id].name='AI '+(id+1);},
  state(){return {rallyId,players:active,ball,score,serverTeam,serverId,serveNumber,phase,shotCount,clock,rally,best,lastHitter,status,eventSeq,eventKind,toast,humans:[...humanInputs.keys()]};}
 };
 };
