@@ -6,7 +6,10 @@ let ws=null,lobby=null,myId=0,latest=null,targetPlayers=null,lastEvent=-1,lastSe
 const snapshots=[],frames=[];let token='',roomCode='',retryUntil=0,retryTimer=0,reconnecting=false,manualClose=false,inputSeq=0,shotSeq=0,viewClock=0,arrivalGap=33,jitter=0,rtt=0,offset=null,lastPing=0,pingId=0,pingSent=0,lastPacketAt=0,bufferMs=65,lastInput='',lastBadge=0,manualAt=-1e9;
 const badge=document.createElement('span');badge.hidden=true;badge.setAttribute('aria-label','Network latency');badge.title='Round-trip latency (ms) and packet-arrival jitter (J, ms)';badge.style.cssText='font-size:11px;font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap;color:#b9d7a2';document.querySelector('header').insertBefore(badge,$('pause'));
 function indicator(now){if(now-lastBadge<300)return;lastBadge=now;if(reconnecting||now-lastSnapshot>700){badge.textContent=reconnecting?'Reconnecting…':'Connection slow';badge.style.color='#f5c284';return;}badge.textContent=rtt?Math.round(rtt)+' ms · J '+Math.round(jitter):'Connecting';badge.style.color=rtt>180||jitter>45?'#f5c284':'#b9d7a2';}
-function resetNet(){snapshots.length=frames.length=0;lastPacketAt=0;arrivalGap=33;jitter=0;rtt=0;offset=null;lastPing=0;lastSnapshot=0;viewClock=0;bufferMs=65;lastInput='';lastBadge=0;manualAt=-1e9;}
+let anticipatedShot=null;
+window.arcadeCancelAnticipation=()=>{anticipatedShot=null;};
+window.arcadeCueState=()=>online&&latest&&performance.now()-lastSnapshot<750?latest:null;
+function resetNet(){anticipatedShot=null;snapshots.length=frames.length=0;lastPacketAt=0;arrivalGap=33;jitter=0;rtt=0;offset=null;lastPing=0;lastSnapshot=0;viewClock=0;bufferMs=65;lastInput='';lastBadge=0;manualAt=-1e9;}
 const soloStart=newMatch,soloQueue=queueShot,soloServe=serveBall,soloMenu=menu;
 function el(tag,label,fn){const e=document.createElement(tag);if(label)e.textContent=label;if(fn)e.onclick=fn;return e;}
 function page(title){panel.hidden=false;panel.replaceChildren();const section=el('section');section.append(el('h2',title));panel.append(section);return section;}
@@ -39,6 +42,7 @@ function apply(raw,first,packet={}){const s=convert(raw),now=performance.now(),o
  if(change||!players.length){snapshots.length=frames.length=0;players=s.players.map(p=>({...p}));active=players;ball=s.ball?{...s.ball}:null;viewClock=s.clock;queued=null;cancelCharge();if(s.phase==='serve')aim=null;}
  snapshots.push(s);while(snapshots.length>20||snapshots[0].clock<s.clock-.65)snapshots.shift();
  phase=s.phase;serverId=s.serverId;serverTeam=s.serverTeam;serveNumber=s.serveNumber;score=s.score;shotCount=s.shotCount;rally=s.rally;best=s.best;lastHitter=s.lastHitter;
+ if(anticipatedShot){const q=anticipatedShot;if(s.phase!=='rally'||s.rallyId!==q.rallyId||now>q.until||s.shotCount>q.count+1)anticipatedShot=null;else if(s.shotCount===q.count+1){anticipatedShot=null;if(s.ball?.from===1){send({type:'shot',seq:++shotSeq,kind:q.kind,power:q.power,aim:q.aim,rallyId:s.rallyId,shotCount:s.shotCount,viewClock:s.clock,buffer:bufferMs});queued={kind:q.kind,power:q.power,until:s.clock+.96};}}}syncPads();
  if(change||!first&&s.eventSeq!==lastEvent){if(lastEvent>=0){tone(s.eventKind);if(s.lastHitter===0&&s.eventKind!=='bounce1'&&s.eventKind!=='bounce2')queued=null;}lastEvent=s.eventSeq;}
  if(change||!first&&s.status!==status){scoreUI();if(!hold)setStatus(phase==='serve'?(serverId===0?'Your serve · hold, aim, release':players[serverId].name+' to serve'):phase==='over'?'Match over':s.status);}
  if(phase==='over'&&previousPhase!=='over'){const p=page(score[0]>score[1]?'Match won':'Match over');p.append(el('p',score[0]+' – '+score[1]));button(p,'Return to Arcade',()=>{close();location.reload();},true);}previousPhase=phase;
@@ -65,7 +69,10 @@ window.arcadeTick=delta=>{if(!online||!latest||!targetPlayers)return;const flip=
  }else ball=a.ball?{...a.ball}:null;
  receiverBall=null;receiverId=null;syncPads();if(queued&&clock>queued.until)queued=null;
 };
-queueShot=function(kind,power=.5){if(!online)return soloQueue(kind,power);if(reconnecting||!latest||performance.now()-lastSnapshot>750||phase!=='rally'&&!(phase==='serve'&&serverId===0))return;const flip=myId<2?1:-1;const view=sampled(viewClock)?.a||latest;send({type:'shot',seq:++shotSeq,kind,power,aim:aim?{x:aim.x*flip,y:aim.y*flip}:null,rallyId:latest.rallyId,shotCount:phase==='serve'?latest.shotCount:view.shotCount,viewClock,buffer:bufferMs});queued={kind,power,until:clock+.96};aim=null;};
+queueShot=function(kind,power=.5){if(!online)return soloQueue(kind,power);if(reconnecting||!latest||performance.now()-lastSnapshot>750||phase!=='rally'&&!(phase==='serve'&&serverId===0))return;const flip=myId<2?1:-1,view=sampled(viewClock)?.a||latest,target=aim?{x:aim.x*flip,y:aim.y*flip}:null;anticipatedShot=null;
+ if(phase==='rally'&&latest.ball?.from===0&&!kinds.includes(kind)&&rivalIntent(latest,players[0])){anticipatedShot={kind,power,aim:target,rallyId:latest.rallyId,count:latest.shotCount,until:performance.now()+1700};aim=null;setStatus(shotName(kind)+' ready for next return');return;}
+ const shown=phase==='rally'&&latest.ball?.from===1&&view.ball?.from!==1?latest:view;
+ send({type:'shot',seq:++shotSeq,kind,power,aim:target,rallyId:latest.rallyId,shotCount:phase==='serve'?latest.shotCount:shown.shotCount,viewClock:shown===latest?latest.clock:viewClock,buffer:bufferMs});queued={kind,power,until:clock+.96};aim=null;};
 serveBall=function(kind,power){if(online){if(myServe())queueShot(kind||'servePower',power||.55);}else soloServe(kind,power);};
 menu=function(){if(!online)return soloMenu();if(document.hidden)return;const s=page('Online match');s.append(el('p','The match continues while this menu is open.'));clearMovement();cancelCharge();button(s,'Resume',()=>{audioUnlock();panel.hidden=true;},true);const musicButton=button(s,musicEnabled?'Music: On':'Music: Off',()=>{musicSetEnabled(!musicEnabled);musicButton.textContent=musicEnabled?'Music: On':'Music: Off';});button(s,'Leave match',()=>{close();location.reload();});};
 $('pause').onclick=menu;$('resume').onclick=menu;$('start').onclick=()=>{if(document.body.classList.contains('launch'))chooser();else soloStart();};
