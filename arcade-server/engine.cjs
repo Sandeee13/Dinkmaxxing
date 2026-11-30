@@ -78,8 +78,8 @@ function solveFlight(p,target,kind,quality,power,serve=false,impactKind=kind){
  // every low attack to a high float. This is an arcade approximation of spin/drag.
  const hard=!!pr.curve,pace=hard?(.70+power*.58)*(.84+.16*quality):(.75+power*.48);
  let T=clamp(d/(pr.speed*pace),pr.minT,pr.maxT);
- if(k==='dink'&&Math.abs(start.y)<=12){T=clamp(d/(20.5*(.95+power*.14)),.52,1.08);g=15.5;}
- if(k==='dink'&&Math.abs(start.y)>12)T=Math.max(T,.96);
+ if(k==='dink'&&Math.abs(start.y)<=12){T=clamp(d/(23*(.98+power*.16)),.45,.92);g=18.5;}
+ if(k==='dink'&&Math.abs(start.y)>12)T=Math.max(T,.86);
  if(k==='dink'&&power>.82)T+=.10*(power-.82)/.18;
  if(k==='drop')T=Math.max(T,1.08);const resetPop=['reset','deadDink','block'].includes(k)?clamp((power-(k==='deadDink'?.55:.58))/.42,0,1):0;if(['reset','deadDink','block'].includes(k))T+=.48*resetPop;
  if(f>0&&f<1){const minZ=Math.max(NET+.055,pr.minZ)+(['reset','deadDink','block'].includes(k)?1.6*resetPop-(quality<.45?.35:0):k==='dink'&&power>.85?.7:0);
@@ -248,7 +248,7 @@ function targetFor(p,kind,q,power,user,preview=false){const dir=-sign(p.team),op
  if((kind==='drive'||kind==='smash')&&power>.88)ty+=(power-.88)*9;
  if(kind==='lob'&&power>.93)ty+=(power-.93)*4;
  if(kind==='dink'&&power>.82)ty+=(power-.82)*2.8;if(kind==='reset'&&power>.58)ty+=(power-.58)*5.5;
- if(['dink','deadDink','aggressiveDink'].includes(kind)){tx=clamp(tx,-8.9,8.9);ty=clamp(ty,1.8,6.35);}
+ if(['dink','deadDink','aggressiveDink'].includes(kind)){tx=clamp(tx,-8.9,8.9);ty=clamp(ty,1.6,5.35);}
  if(kind==='deadDink'&&power>.55)ty+=Math.max(0,power-.55)*4;
  if(['punch','flick','speedup'].includes(kind)&&!a&&user&&op.length){const victim=op.reduce((a,b)=>Math.abs(a.y)<Math.abs(b.y)?a:b);tx=clamp(victim.x+sign(victim.team)*.7,-9,9);}
  if(kind==='lob'&&!a&&op.every(o=>Math.abs(o.y)<11)){const deepLane=op.reduce((a,b)=>Math.abs(a.y)>Math.abs(b.y)?a:b);tx=clamp(-deepLane.x,-8.5,8.5);ty=21;}
