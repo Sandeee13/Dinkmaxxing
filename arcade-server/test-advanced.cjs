@@ -8,7 +8,7 @@ try {
 const dead=scenario('deadDink','dink',1.2,1,.34),agg=scenario('aggressiveDink','dink',1.2,1,.6),block=scenario('block','drive',2.8,0,.34),punch=scenario('punch','drive',2.8,0,.7),flick=scenario('flick','dink',2.0,0,.6);
 for(const [name,x] of Object.entries({dead,agg,block,punch,flick})){assert.equal(x.b.kind,{dead:'deadDink',agg:'aggressiveDink',block:'block',punch:'punch',flick:'flick'}[name]);const t=-x.b.y/x.b.vy;assert.ok(x.b.z+x.b.vz*t-.5*x.b.g*t*t>=3,'net '+name);assert.ok(Math.abs(x.b.landY)<22);assert.equal(x.p.swingKind,x.b.kind);assert.ok(Number.isFinite(x.p.feedbackTiming));}
 assert.ok(Math.abs(dead.b.landY)<Math.abs(agg.b.landY));assert.ok(Math.hypot(punch.b.vx,punch.b.vy)>2*Math.hypot(block.b.vx,block.b.vy));assert.ok(Math.hypot(flick.b.vx,flick.b.vy)>Math.hypot(agg.b.vx,agg.b.vy));
-const chicken=scenario('counter','drive',3.8,0,.7,.9);assert.equal(chicken.p.feedbackLabel,'CHICKEN WING');const defend=scenario('block','drive',3.8,0,.35,.9);assert.notEqual(defend.p.feedbackLabel,'CHICKEN WING');assert.equal(scenario('deadDink','dink',1.2,1,.9).p.feedbackLabel,'POP-UP');
+const chicken=scenario('counter','drive',3.8,0,.7,.9);assert.equal(chicken.p.feedbackLabel,'CHICKEN WING');const defend=scenario('block','drive',3.8,0,.35,.9);assert.notEqual(defend.p.feedbackLabel,'CHICKEN WING');assert.equal(scenario('deadDink','dink',1.2,1,.99).p.feedbackLabel,'POP-UP');
 assert.equal(scenario('block','dink',2,1,.4).b.kind,'dink');assert.equal(scenario('punch','drive',2.8,1,.7).b.kind,'counter');
 console.log('PASS five new shot profiles, net clearance, distinct speeds, chicken-wing penalty, overcharge, invalid-shot fallback');
 // Observe the off-ball AI/assist approach from the baseline on a third-shot drive and drop.

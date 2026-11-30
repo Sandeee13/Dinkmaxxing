@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),make=require('./engine.cjs');
 const slots=Array.from({length:4},(_,i)=>({name:'P'+i,human:true}));
-const profiles={dink:[32,.25,.27],drop:[32,.20,.20],reset:[32,.15,.13],drive:[38,.41,.86],speedup:[40,.36,.80],counter:[40,.42,.82],roll:[48,.48,.68],smash:[42,.40,.86],lob:[32,.48,.48],servePower:[38,.39,.83],serveTop:[44,.56,.83],serveSlice:[32,.27,.49],serveLob:[32,.58,.45]};
+const profiles={dink:[24,.18,.15],drop:[26,.17,.15],reset:[28,.13,.11],drive:[40,.41,.86],speedup:[43,.34,.78],counter:[42,.42,.82],roll:[50,.46,.64],smash:[44,.40,.86],lob:[32,.48,.48],servePower:[39,.39,.83],serveTop:[45,.56,.83],serveSlice:[32,.27,.49],serveLob:[32,.58,.45]};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function setup(kind){const e=make(slots);for(let i=0;i<4;i++)e.input(i,{x:0,y:0,assist:false});e.shot(0,{kind:kind.startsWith('serve')?kind:'serveLob',power:.55});if(kind.startsWith('serve'))return e;
  for(let i=0;i<2;i++){const s=e.state(),p=s.players[s.ball.from===0?2:0];p.x=0;p.y=p.team===0?9:-9;Object.assign(s.ball,{x:p.x,y:p.y,z:3,bounces:1});e.shot(p.id,{kind:'drop',power:.5});}
