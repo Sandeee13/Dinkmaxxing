@@ -31,25 +31,25 @@ function clearMovement(){keys.clear();stick.id=null;stick.x=stick.y=0;$('knob').
 let impactNoise=null;
 let aiStyle='balanced',drill='mixed',practiceHits=0,practiceAttempts=0,practiceTarget='dink',receiverId=null,receiverBall=null,lastShot='';
 const shotProfiles={
- deadDink:{speed:12,g:23,minZ:3.16,maxT:1.8,minT:.75,deep:[1.8,4.2],defaultDepth:2.8,bounce:.14,carry:.12,swing:.48,trail:1,spin:-.85},
- aggressiveDink:{speed:23,g:28,minZ:3.25,maxT:1.55,minT:.60,deep:[3.8,6.5],defaultDepth:5.7,bounce:.31,carry:.46,swing:1.05,trail:2,spin:1.1},
- block:{speed:19,g:28,minZ:3.18,maxT:1.7,minT:.60,deep:[2.2,6.5],defaultDepth:4.3,bounce:.22,carry:.22,swing:.45,trail:1,spin:-.55},
- punch:{speed:58,g:40,curve:140,minZ:3.13,maxT:1.45,minT:.24,deep:[7.5,17],defaultDepth:10.5,bounce:.40,carry:.77,swing:1.2,trail:4,spin:.55},
- flick:{speed:53,g:42,curve:135,minZ:3.16,maxT:1.5,minT:.27,deep:[7.2,15],defaultDepth:8.7,bounce:.38,carry:.69,swing:1.2,trail:3,spin:1.1},
- counter:{speed:64,g:40,curve:140,minZ:3.13,maxT:1.5,minT:.27,deep:[8,20],defaultDepth:11,bounce:.42,carry:.82,swing:1.6,trail:4,spin:.65},
- speedup:{speed:59,g:40,curve:145,minZ:3.13,maxT:1.5,minT:.25,deep:[7.5,17],defaultDepth:9.5,bounce:.36,carry:.80,swing:1.5,trail:4,spin:.8},
- roll:{speed:35,g:48,curve:82,minZ:3.26,maxT:1.8,minT:.46,deep:[7.2,15],defaultDepth:8.4,bounce:.48,carry:.68,swing:1.2,trail:3,spin:1.45},
- dink:{speed:17,g:32,minZ:3.24,maxT:1.35,minT:.62,deep:[2.0,6.2],defaultDepth:3.4,bounce:.25,carry:.27,swing:.65,trail:1},
- drive:{speed:56,g:38,curve:105,minZ:3.12,maxT:1.65,minT:.35,deep:[7.8,21],defaultDepth:9.1,bounce:.41,carry:.86,swing:1.9,trail:4},
- drop:{speed:20,g:32,minZ:3.95,maxT:2.4,minT:1.12,deep:[2.8,6.6],defaultDepth:4.8,bounce:.20,carry:.20,swing:1.15,trail:1},
- lob:{speed:19,g:32,minZ:8.6,maxT:2.8,minT:2.05,deep:[15,21.7],defaultDepth:20.5,bounce:.48,carry:.48,swing:1.55,trail:2},
- smash:{speed:77,g:42,curve:155,minZ:3.06,maxT:1.5,minT:.23,deep:[10,20],bounce:.40,carry:.86,swing:2.2,trail:5},
- reset:{speed:15,g:32,minZ:3.17,maxT:1.8,minT:.60,deep:[1.9,6.2],defaultDepth:3.3,bounce:.15,carry:.13,swing:.48,trail:1},
- serve:{speed:31,g:32,minZ:3.4,maxT:2.0,minT:.8,deep:[14,20],bounce:.43,carry:.67,swing:1.6,trail:2},
- servePower:{speed:53,g:38,curve:68,minZ:3.12,maxT:1.7,minT:.69,deep:[15.5,21.3],bounce:.39,carry:.83,swing:1.9,trail:4,spin:0},
- serveTop:{speed:43,g:44,curve:76,minZ:3.55,maxT:1.9,minT:.88,deep:[14,21],bounce:.56,carry:.83,swing:1.65,trail:3,spin:1.25},
- serveSlice:{speed:29,g:32,minZ:3.25,maxT:2.1,minT:1.15,deep:[10,18.5],bounce:.27,carry:.49,swing:1.15,trail:1,spin:-.8},
- serveLob:{speed:20,g:32,minZ:7.5,maxT:2.9,minT:2.18,deep:[16,21.4],bounce:.58,carry:.45,swing:1.5,trail:2,spin:0}
+ deadDink:{speed:11.5,g:21,minZ:2.68,maxT:1.58,minT:.68,deep:[1.5,3.7],defaultDepth:2.4,bounce:.11,carry:.08,swing:.46,trail:1,spin:-.9},
+ aggressiveDink:{speed:22,g:24,minZ:2.82,maxT:1.42,minT:.55,deep:[3.4,6.0],defaultDepth:5.1,bounce:.26,carry:.36,swing:1.02,trail:2,spin:1.15},
+ block:{speed:19,g:28,minZ:3.00,maxT:1.7,minT:.58,deep:[2.2,6.2],defaultDepth:4.1,bounce:.20,carry:.20,swing:.45,trail:1,spin:-.55},
+ punch:{speed:58,g:42,curve:148,minZ:3.02,maxT:1.38,minT:.24,deep:[7.5,17],defaultDepth:10.5,bounce:.40,carry:.77,swing:1.2,trail:4,spin:.55},
+ flick:{speed:53,g:43,curve:140,minZ:3.00,maxT:1.42,minT:.26,deep:[7.0,14.7],defaultDepth:8.4,bounce:.36,carry:.64,swing:1.2,trail:3,spin:1.1},
+ counter:{speed:64,g:42,curve:148,minZ:2.98,maxT:1.42,minT:.26,deep:[8,20],defaultDepth:11,bounce:.42,carry:.82,swing:1.6,trail:4,spin:.65},
+ speedup:{speed:60,g:43,curve:152,minZ:2.98,maxT:1.38,minT:.24,deep:[7.3,16.5],defaultDepth:9.2,bounce:.34,carry:.78,swing:1.5,trail:4,spin:.85},
+ roll:{speed:36,g:50,curve:88,minZ:2.95,maxT:1.7,minT:.42,deep:[7.0,14.2],defaultDepth:8.1,bounce:.46,carry:.64,swing:1.2,trail:3,spin:1.5},
+ dink:{speed:18.8,g:24,minZ:2.76,maxT:1.18,minT:.52,deep:[1.6,5.0],defaultDepth:2.8,bounce:.18,carry:.15,swing:.62,trail:1,spin:-.2},
+ drive:{speed:56,g:40,curve:112,minZ:3.00,maxT:1.55,minT:.33,deep:[7.8,21],defaultDepth:9.0,bounce:.41,carry:.86,swing:1.9,trail:4},
+ drop:{speed:22,g:26,minZ:3.18,maxT:2.05,minT:.98,deep:[2.6,6.1],defaultDepth:4.4,bounce:.17,carry:.15,swing:1.15,trail:1,spin:-.5},
+ lob:{speed:19,g:32,minZ:8.2,maxT:2.75,minT:1.95,deep:[15,21.7],defaultDepth:20.3,bounce:.48,carry:.48,swing:1.55,trail:2},
+ smash:{speed:77,g:44,curve:160,minZ:2.96,maxT:1.42,minT:.22,deep:[10,20],bounce:.40,carry:.86,swing:2.2,trail:5},
+ reset:{speed:15,g:28,minZ:2.90,maxT:1.72,minT:.58,deep:[1.8,5.8],defaultDepth:3.0,bounce:.13,carry:.11,swing:.48,trail:1},
+ serve:{speed:31,g:32,minZ:3.28,maxT:1.95,minT:.78,deep:[14,20],bounce:.43,carry:.67,swing:1.6,trail:2},
+ servePower:{speed:53,g:39,curve:74,minZ:3.02,maxT:1.65,minT:.66,deep:[15.5,21.3],bounce:.39,carry:.83,swing:1.9,trail:4,spin:0},
+ serveTop:{speed:43,g:45,curve:82,minZ:3.25,maxT:1.82,minT:.84,deep:[14,21],bounce:.56,carry:.83,swing:1.65,trail:3,spin:1.25},
+ serveSlice:{speed:29,g:32,minZ:3.10,maxT:2.0,minT:1.08,deep:[10,18.5],bounce:.27,carry:.49,swing:1.15,trail:1,spin:-.8},
+ serveLob:{speed:20,g:32,minZ:7.1,maxT:2.85,minT:2.08,deep:[16,21.4],bounce:.58,carry:.45,swing:1.5,trail:2,spin:0}
 };
 const profile=k=>shotProfiles[k]||shotProfiles.drive;
 $('mode').addEventListener('change',()=>{$('drillRow').hidden=$('mode').value!=='practice';$('style').parentElement.hidden=$('mode').value==='practice';$('difficulty').parentElement.hidden=$('mode').value==='practice';});
@@ -78,14 +78,14 @@ function solveFlight(p,target,kind,quality,power,serve=false,impactKind=kind){
  // every low attack to a high float. This is an arcade approximation of spin/drag.
  const hard=!!pr.curve,pace=hard?(.70+power*.58)*(.84+.16*quality):(.75+power*.48);
  let T=clamp(d/(pr.speed*pace),pr.minT,pr.maxT);
- if(k==='dink'&&Math.abs(start.y)<=12){T=clamp(d/(16.5*(.85+power*.25)),.72,1.65);g=18;}
- if(k==='dink'&&Math.abs(start.y)>12)T=Math.max(T,1.15);
- if(k==='dink'&&power>.82)T+=.24*(power-.82)/.18;
- if(k==='drop')T=Math.max(T,1.24);const resetPop=['reset','deadDink','block'].includes(k)?clamp((power-(k==='deadDink'?.55:.58))/.42,0,1):0;if(['reset','deadDink','block'].includes(k))T+=.48*resetPop;
+ if(k==='dink'&&Math.abs(start.y)<=12){T=clamp(d/(20.5*(.95+power*.14)),.52,1.08);g=15.5;}
+ if(k==='dink'&&Math.abs(start.y)>12)T=Math.max(T,.96);
+ if(k==='dink'&&power>.82)T+=.10*(power-.82)/.18;
+ if(k==='drop')T=Math.max(T,1.08);const resetPop=['reset','deadDink','block'].includes(k)?clamp((power-(k==='deadDink'?.55:.58))/.42,0,1):0;if(['reset','deadDink','block'].includes(k))T+=.48*resetPop;
  if(f>0&&f<1){const minZ=pr.minZ+(['reset','deadDink','block'].includes(k)?1.6*resetPop-(quality<.45?.35:0):k==='dink'&&power>.85?.7:0);
   const need=Math.max(0,2*(minZ-start.z*(1-f))/(f*(1-f)));
   if(hard){const curvatureCap=pr.curve*(.88+.12*power);g=clamp(need/(T*T)*1.04,pr.g,curvatureCap);}
-  else if(k==='dink'&&Math.abs(start.y)<=12){g=clamp(need/(T*T)*1.06,10,32);}
+  else if(k==='dink'&&Math.abs(start.y)<=12){g=clamp(need/(T*T)*1.02,8,24);}
   T=Math.max(T,Math.sqrt(need/g)*1.015);
  }
  if(quality<.34&&!serve)T*=.93;if(k==='reset'&&start.z<.65&&quality<.62)T*=.91;
@@ -144,7 +144,7 @@ function extendedPads(result,a,p,b,count){
  return result;
 }
 // Focus: shared deterministic policy; at most one modest slowdown per incoming flight.
-const FOCUS_RATE=.78,FOCUS_DURATION=.85,FOCUS_COOLDOWN=.65;
+const FOCUS_RATE=.68,FOCUS_DURATION=.98,FOCUS_COOLDOWN=.65;
 let focusRate=1,focusLeft=0,focusCooldown=0,focusBall=null,focusScan=0;
 function focusOpportunity(p,b,count){
  if(!p||!b||b.serve||isServeKind(b.kind)||count<=2||b.from===p.team||b.bounces>=2)return false;
