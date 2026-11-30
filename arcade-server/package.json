@@ -1,6 +1,6 @@
 {
   "name": "dinkmaxxing-arcade-server",
-  "version": "3.0.0",
+  "version": "3.5.0",
   "private": true,
   "engines": {
     "node": ">=20"
@@ -15,7 +15,11 @@
     "test:tactics": "node test-tactics.cjs",
     "test:rematch": "node test-rematch.cjs",
     "test:scoring": "node test-scoring.cjs",
-    "test:speed": "node test-speed.cjs"
+    "test:speed": "node test-speed.cjs",
+    "test:bounce": "node test-bounce.cjs",
+    "test:kitchen": "node test-kitchen.cjs",
+    "test:advanced": "node test-advanced.cjs",
+    "test:focus": "node test-focus.cjs"
   },
   "dependencies": {
     "ws": "8.18.3"
