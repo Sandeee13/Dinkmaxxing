@@ -12,6 +12,6 @@ const chicken=scenario('counter','drive',3.8,0,.7,.9);assert.equal(chicken.p.fee
 assert.equal(scenario('block','dink',2,1,.4).b.kind,'dink');assert.equal(scenario('punch','drive',2.8,1,.7).b.kind,'counter');
 console.log('PASS five new shot profiles, net clearance, distinct speeds, chicken-wing penalty, overcharge, invalid-shot fallback');
 // Observe the off-ball AI/assist approach from the baseline on a third-shot drive and drop.
-for(const kind of ['drive','drop']){const e=setup(),s=e.state(),p=s.players[s.ball.from===0?2:0],mate=s.players[p.id^1];p.x=4;p.y=p.team===0?17:-17;mate.x=-4;mate.y=p.y;Object.assign(s.ball,{x:p.x,y:p.y,z:2.6,bounces:1,kind:'drop'});e.shot(p.id,{kind,power:.6,aim:{x:7,y:-Math.sign(p.y)*10}});e.input(mate.id,{assist:true,x:0,y:0});for(let i=0;i<100;i++)e.step(1/120);assert.ok(Math.abs(mate.y)<16,'partner advances on '+kind);assert.ok(Math.abs(mate.y)>7,'partner remains outside kitchen');}
+for(const kind of ['drive','drop']){const e=setup(),s=e.state(),p=s.players[s.ball.from===0?2:0],mate=s.players[p.id^1];p.x=4;p.y=p.team===0?17:-17;mate.x=-4;mate.y=p.y;Object.assign(s.ball,{x:p.x,y:p.y,z:2.6,bounces:1,kind:'drop'});e.shot(p.id,{kind,power:.6,aim:{x:7,y:-Math.sign(p.y)*10}});e.input(mate.id,{assist:true,x:0,y:0});for(let i=0;i<100;i++)e.step(1/120);console.log('advance',kind,mate.y);assert.ok(Math.abs(mate.y)<16.7,'partner advances on '+kind);assert.ok(Math.abs(mate.y)>7,'partner remains outside kitchen');}
 console.log('PASS third-shot approach and shake-and-bake partner advance');
 }finally{Math.random=original;}

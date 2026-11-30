@@ -12,25 +12,26 @@ const server=http.createServer((req,res)=>{
 const wss=new WebSocketServer({server,path:'/play',maxPayload:4096,perMessageDeflate:false});
 const send=(s,m)=>{if(s&&s.readyState===WebSocket.OPEN&&s.bufferedAmount<128000)s.send(JSON.stringify(m));};
 const round=(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1000)/1000:v;
-const GRACE=30000;
-function statePacket(ws,encoded,at){if(!ws||ws.readyState!==WebSocket.OPEN||ws.bufferedAmount>12000)return;ws.send('{"type":"state","state":'+encoded+',"at":'+at+',"ack":'+(ws.inputSeq??-1)+'}');}
-function resume(ws,m){const r=rooms.get(String(m.code));if(!r?.engine)return error(ws,'Room expired.');const i=r.slots.findIndex(s=>s&&s.token===m.token);if(i<0)return error(ws,'Reconnect token expired.');const s=r.slots[i];if(s.ws&&s.ws.readyState===WebSocket.OPEN)return error(ws,'Player still connected.');if(s.until<Date.now())return error(ws,'Reconnect window expired.');s.ws=ws;s.until=0;ws.room=r;ws.slot=i;r.engine.reconnect(i,s.name);if(!r.host||r.host.readyState!==WebSocket.OPEN)r.host=ws;send(ws,{type:'start',you:i,state:r.engine.state(),token:s.token,code:r.code,resumed:true,at:Date.now()});}
+const GRACE=45000, INPUT_IDLE=400, CONNECTION_IDLE=5500, MAX_STATE_BACKLOG=8000;
+function statePacket(ws,encoded,at,tick){if(!ws||ws.readyState!==WebSocket.OPEN||ws.bufferedAmount>MAX_STATE_BACKLOG)return false;ws.send('{"type":"state","state":'+encoded+',"at":'+at+',"tick":'+tick+',"ack":'+(ws.inputSeq??-1)+'}');return true;}
+function resume(ws,m){const r=rooms.get(String(m.code));if(!r?.engine)return error(ws,'Room expired.');const i=r.slots.findIndex(s=>s&&s.token===m.token);if(i<0)return error(ws,'Reconnect token expired.');const s=r.slots[i];if(s.ws&&s.ws.readyState===WebSocket.OPEN)return error(ws,'Player still connected.');if(s.until<Date.now())return error(ws,'Reconnect window expired.');s.ws=ws;s.until=0;ws.room=r;ws.slot=i;ws.lastMove=ws.lastMessage=Date.now();ws.nextState=0;ws.lastStateEvent=-1;r.engine.reconnect(i,s.name);if(!r.host||r.host.readyState!==WebSocket.OPEN)r.host=ws;send(ws,{type:'start',you:i,state:r.engine.state(),token:s.token,code:r.code,resumed:true,at:Date.now()});}
 const error=(s,message)=>send(s,{type:'error',message});
 const name=v=>String(v||'Player').trim().replace(/[\x00-\x1f\x7f]/g,'').slice(0,20)||'Player';
 const roster=r=>r.slots.map((s,i)=>({id:i,name:s?s.name:'AI '+(i+1),human:!!s,ready:!!s?.ready}));
 function lobby(r){for(const s of r.slots)if(s)send(s.ws,{type:'lobby',code:r.code,mode:r.mode,host:r.host===s.ws,you:s.ws.slot,slots:roster(r)});}
-function rematchState(r){const connected=r.slots.filter(s=>s?.ws?.readyState===WebSocket.OPEN);const votes=connected.filter(s=>s.replay).length;for(const s of connected)send(s.ws,{type:'rematch',votes,total:connected.length,you:!!s.replay});if(!connected.length||votes!==connected.length)return;const seats=r.slots.map((s,i)=>({name:s?.ws?s.name:'AI '+(i+1),human:!!s?.ws}));r.engine=makeEngine(seats);for(const s of connected){s.replay=false;s.ws.lastMove=Date.now();s.ws.nextState=0;send(s.ws,{type:'start',you:s.ws.slot,state:r.engine.state(),code:r.code,token:s.token,at:Date.now(),rematch:true});}}
+function rematchState(r){const connected=r.slots.filter(s=>s?.ws?.readyState===WebSocket.OPEN);const votes=connected.filter(s=>s.replay).length;for(const s of connected)send(s.ws,{type:'rematch',votes,total:connected.length,you:!!s.replay});if(!connected.length||votes!==connected.length)return;const seats=r.slots.map((s,i)=>({name:s?.ws?s.name:'AI '+(i+1),human:!!s?.ws}));r.engine=makeEngine(seats);for(const s of connected){s.replay=false;s.ws.lastMove=s.ws.lastMessage=Date.now();s.ws.nextState=0;send(s.ws,{type:'start',you:s.ws.slot,state:r.engine.state(),code:r.code,token:s.token,at:Date.now(),rematch:true});}}
 function leave(ws,temporary=false){const r=ws.room;if(!r)return;const id=ws.slot,slot=r.slots[id];ws.room=null;ws.slot=null;if(!slot||slot.ws!==ws)return;if(r.engine){r.engine.disconnect(id);if(temporary){slot.ws=null;slot.replay=false;slot.until=Date.now()+GRACE;}else r.slots[id]=null;}else r.slots[id]=null;if(!r.slots.some(Boolean)){rooms.delete(r.code);return;}if(r.host===ws)r.host=r.slots.find(s=>s?.ws)?.ws||null;if(!r.engine)lobby(r);else if(r.engine.state().phase==='over')rematchState(r);}
 function seat(ws,r,n){const i=r.slots.findIndex(x=>!x);if(i<0||r.engine)return error(ws,'Room is full or already playing.');ws.room=r;ws.slot=i;r.slots[i]={ws,name:name(n),ready:false,token:crypto.randomBytes(24).toString('hex'),until:0};lobby(r);}
 wss.on('connection',(ws,req)=>{
  if(wss.clients.size>256){ws.close(1013,'Server busy');return;}
  const origin=req.headers.origin,host=req.headers.host;
  if(origin&&origin!=='https://dinkmaxxing.onrender.com'&&origin!=='https://'+host&&origin!=='http://'+host&&!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)){ws.close(1008,'Origin not allowed');return;}
- ws.alive=true;ws.inputSeq=-1;ws.shotSeq=-1;ws.rtt=80;ws.lastPing=0;ws.rate=0;ws.window=Date.now();ws.lastMove=Date.now();
+ req.socket.setNoDelay(true);req.socket.setKeepAlive(true,10000);ws.alive=true;ws.inputSeq=-1;ws.shotSeq=-1;ws.rtt=80;ws.lastPing=0;ws.rate=0;ws.window=Date.now();ws.lastMove=Date.now();ws.lastMessage=Date.now();ws.inputTokens=12;ws.controlTokens=20;ws.tokenAt=Date.now();ws.neutralized=false;
  ws.on('pong',()=>{ws.alive=true;if(ws.lastPing)ws.rtt=ws.rtt*.7+Math.min(1500,Date.now()-ws.lastPing)*.3;});
  ws.on('message',raw=>{
-  const now=Date.now();if(now-ws.window>=1000){ws.rate=0;ws.window=now;}if(++ws.rate>80)return;
+  const now=Date.now();
   let m;try{m=JSON.parse(raw.toString());}catch{return;}if(!m||typeof m!=='object')return;
+  const elapsed=Math.max(0,now-ws.tokenAt)/1000;ws.tokenAt=now;ws.inputTokens=Math.min(12,ws.inputTokens+elapsed*65);ws.controlTokens=Math.min(20,ws.controlTokens+elapsed*24);const bucket=m.type==='input'?'inputTokens':'controlTokens';if(ws[bucket]<1)return;ws[bucket]--;ws.lastMessage=now;
   if(m.type==='ping'){if(Number.isSafeInteger(m.id))send(ws,{type:'pong',id:m.id,at:Date.now()});return;}if(m.type==='leave'){leave(ws);return;}
   if(!ws.room){
    if(m.type==='resume'){resume(ws,m);return;}
@@ -41,18 +42,30 @@ wss.on('connection',(ws,req)=>{
   if(!r.engine){
    if(m.type==='seat'){const i=m.id;if(Number.isInteger(i)&&i>=0&&i<4&&!r.slots[i]){const old=r.slots[ws.slot];r.slots[ws.slot]=null;old.ready=false;r.slots[i]=old;ws.slot=i;lobby(r);}}
    if(m.type==='ready'){r.slots[ws.slot].ready=m.ready===true;lobby(r);}
-   if(m.type==='start'&&r.host===ws){const humans=r.slots.filter(Boolean);if((r.mode==='online'&&humans.length!==4)||(r.mode==='mixed'&&humans.length<2)||!humans.every(s=>s.ready))return error(ws,'Wait for all required players to be ready.');r.engine=makeEngine(roster(r));for(const s of humans)send(s.ws,{type:'start',you:s.ws.slot,state:r.engine.state(),code:r.code,token:s.token,at:Date.now()});}
+   if(m.type==='start'&&r.host===ws){const humans=r.slots.filter(Boolean);if((r.mode==='online'&&humans.length!==4)||(r.mode==='mixed'&&humans.length<2)||!humans.every(s=>s.ready))return error(ws,'Wait for all required players to be ready.');r.engine=makeEngine(roster(r));for(const s of humans){s.ws.lastMove=s.ws.lastMessage=now;s.ws.nextState=0;s.ws.lastStateEvent=-1;s.ws.neutralized=false;send(s.ws,{type:'start',you:s.ws.slot,state:r.engine.state(),code:r.code,token:s.token,at:now});}}
    return;
   }
   if(m.type==='rematch'&&r.engine.state().phase==='over'){r.slots[ws.slot].replay=m.ready===true;rematchState(r);return;}
-  if(m.type==='input'){if(Number.isSafeInteger(m.seq)){if(m.seq<=ws.inputSeq)return;ws.inputSeq=m.seq;}ws.lastMove=now;ws.hz=[15,20,30].includes(m.hz)?m.hz:30;r.engine.input(ws.slot,m);}
-  if(m.type==='shot'){if(Number.isSafeInteger(m.seq)){if(m.seq<=ws.shotSeq)return;ws.shotSeq=m.seq;}r.engine.shot(ws.slot,m,Math.min(.24,Math.max(.10,(ws.rtt/2+Math.min(160,Math.max(50,Number(m.buffer)||70))+35)*.0008)));}
+  if(m.type==='input'){if(Number.isSafeInteger(m.seq)){if(m.seq<=ws.inputSeq)return;ws.inputSeq=m.seq;}ws.lastMove=now;ws.neutralized=false;ws.hz=[15,20,30].includes(m.hz)?m.hz:30;r.engine.input(ws.slot,m);}
+  if(m.type==='suspend'){r.engine.input(ws.slot,{x:0,y:0});ws.neutralized=true;return;}
+  if(m.type==='shot'){if(Number.isSafeInteger(m.seq)){if(m.seq<=ws.shotSeq)return;ws.shotSeq=m.seq;}r.engine.shot(ws.slot,m,Math.min(.24,Math.max(.10,(Math.min(300,ws.rtt)/2+Math.min(160,Math.max(45,Number(m.buffer)||65))+45)*.0008)));}
  });
  ws.on('close',()=>leave(ws,true));ws.on('error',()=>ws.terminate());
 });
 let last=process.hrtime.bigint(),acc=0,tick=0;
-let lastBroadcast=0;
-const timer=setInterval(()=>{const now=process.hrtime.bigint();acc+=Math.min(.1,Number(now-last)/1e9);last=now;while(acc>=1/120){for(const r of rooms.values())if(r.engine){try{r.engine.step(1/120);}catch(e){console.error('Room simulation error',e);for(const s of r.slots)if(s?.ws){error(s.ws,'Match ended due to a server error.');s.ws.close(1011);}rooms.delete(r.code);}}acc-=1/120;tick++;}const wall=Date.now();if(wall-lastBroadcast>=14){lastBroadcast=wall;for(const r of rooms.values())if(r.engine){let encoded=null;for(const s of r.slots)if(s?.ws){const ws=s.ws;if(wall-ws.lastMove>500)r.engine.input(ws.slot,{x:0,y:0,assist:false});if(wall>=(ws.nextState||0)){ws.nextState=Math.max(wall-5,ws.nextState||wall)+1000/(ws.hz||30);if(ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<=12000){if(encoded===null)encoded=JSON.stringify(r.engine.state(),round);statePacket(ws,encoded,wall);}}}}}},8);
+const timer=setInterval(()=>{
+ const now=process.hrtime.bigint();acc+=Math.min(.1,Number(now-last)/1e9);last=now;
+ while(acc>=1/120){for(const r of rooms.values())if(r.engine){try{r.engine.step(1/120);}catch(e){console.error('Room simulation error',e);for(const s of r.slots)if(s?.ws){error(s.ws,'Match ended due to a server error.');s.ws.close(1011);}rooms.delete(r.code);}}acc-=1/120;tick++;}
+ const wall=Date.now(),mono=performance.now();
+ for(const r of rooms.values())if(r.engine){let encoded=null,state=null;for(const s of r.slots)if(s?.ws?.readyState===WebSocket.OPEN){const ws=s.ws;if(wall-ws.lastMove>INPUT_IDLE&&!ws.neutralized){r.engine.input(ws.slot,{x:0,y:0});ws.neutralized=true;}}for(const s of r.slots)if(s?.ws){const ws=s.ws;if(ws.readyState!==WebSocket.OPEN)continue;
+  if(wall-ws.lastMessage>CONNECTION_IDLE){ws.terminate();continue;}
+  if(ws.bufferedAmount>MAX_STATE_BACKLOG){ws.congestedAt??=wall;if(wall-ws.congestedAt>4500)ws.terminate();continue;}ws.congestedAt=null;
+  state??=r.engine.state();const changed=ws.lastStateEvent!==state.eventSeq||ws.lastStatePhase!==state.phase;
+  if(!changed&&mono<(ws.nextState||0))continue;
+  const interval=1000/(state.phase==='over'?5:ws.hz||30);ws.nextState=changed?mono+interval:Math.max(mono-interval*.25,ws.nextState||mono)+interval;
+  encoded??=JSON.stringify(state,round);if(statePacket(ws,encoded,wall,tick)){ws.lastStateEvent=state.eventSeq;ws.lastStatePhase=state.phase;}
+ }}
+},8);
 const heartbeat=setInterval(()=>{const now=Date.now();for(const ws of wss.clients){if(!ws.alive){ws.terminate();continue;}ws.alive=false;ws.lastPing=now;ws.ping();}for(const r of rooms.values()){if(r.engine){for(let i=0;i<4;i++)if(r.slots[i]&&!r.slots[i].ws&&r.slots[i].until<now)r.slots[i]=null;if(!r.slots.some(Boolean))rooms.delete(r.code);}else if(now-r.created>3600000){for(const s of r.slots)if(s?.ws)s.ws.close(1000,'Lobby expired');rooms.delete(r.code);}}},5000);heartbeat.unref();
 server.on('close',()=>{clearInterval(timer);clearInterval(heartbeat);});
 server.listen(process.env.PORT||10000,'0.0.0.0');
