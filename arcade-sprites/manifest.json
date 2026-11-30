@@ -1,0 +1,1 @@
+{"w": 64, "h": 80, "anchor": [32, 68], "cols": 12, "frames": 228, "kinds": ["deadDink", "aggressiveDink", "block", "punch", "flick", "counter", "speedup", "roll", "dink", "drive", "drop", "lob", "smash", "reset", "servePower", "serveTop", "serveSlice", "serveLob"], "prep": 4, "swing": 8}

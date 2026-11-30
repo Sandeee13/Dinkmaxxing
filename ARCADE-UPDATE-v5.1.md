@@ -1,0 +1,1 @@
+Complete v5.1 update: includes all v5.0 files with the v5.1 arcade.html replacing the original. Upload extracted contents at repository root, preserving existing queue manager, logo and arcade-config.js. Both Render services must redeploy.

@@ -157,7 +157,7 @@ function extendedPads(result,a,p,b,count){
  return result;
 }
 // Focus: shared deterministic policy; at most one modest slowdown per incoming flight.
-const FOCUS_RATE=.68,FOCUS_DURATION=.98,FOCUS_COOLDOWN=.65;
+const FOCUS_RATE=.60,FOCUS_DURATION=.98,FOCUS_COOLDOWN=.65;
 let focusRate=1,focusLeft=0,focusCooldown=0,focusBall=null,focusScan=0;
 function idealHeight(k){return k==='smash'?5.9:['deadDink','dink','reset','block','drop'].includes(k)?1.15:2.8;}
 function focusPlan(p,b,count){
