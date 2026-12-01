@@ -5,7 +5,7 @@ const files={'/':'index.html','/index.html':'index.html','/logo.jpg':'logo.jpg',
 const server=http.createServer((req,res)=>{
  let url;try{url=new URL(req.url,'http://localhost');}catch{res.writeHead(400);return res.end();}
  if(url.pathname==='/health'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({ok:true,rooms:rooms.size}));}
- const sprite=/^\/arcade-sprites\/athlete-[0-3]-[0-7]\.png$/.test(url.pathname);if((!Object.hasOwn(files,url.pathname)&&!sprite)||!['GET','HEAD'].includes(req.method)){res.writeHead(404);return res.end('Not found');}
+ const sprite=/^\/arcade-sprites\/athlete-[0-3]-[0-7](?:-[m012])?\.png$/.test(url.pathname);if((!Object.hasOwn(files,url.pathname)&&!sprite)||!['GET','HEAD'].includes(req.method)){res.writeHead(404);return res.end('Not found');}
  const file=sprite?url.pathname.slice(1):files[url.pathname],type=sprite?'image/png':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.jpg')?'image/jpeg':file.endsWith('.mp3')?'audio/mpeg':'text/html; charset=utf-8';
  fs.stat(path.join(root,file),(e,st)=>{if(e){res.writeHead(404);return res.end('Not found');}res.writeHead(200,{'Content-Type':type,'Content-Length':st.size,'Cache-Control':sprite?'public, max-age=86400':file.endsWith('.mp3')?'public, max-age=86400':'no-cache','X-Content-Type-Options':'nosniff'});if(req.method==='HEAD')return res.end();fs.createReadStream(path.join(root,file)).pipe(res);});
 });

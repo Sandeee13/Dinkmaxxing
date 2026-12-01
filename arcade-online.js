@@ -68,7 +68,7 @@ window.arcadeTick=delta=>{if(!online||!latest||!targetPlayers)return;const flip=
  if(now-lastSnapshot>900){setStatus('Connection interrupted…');return;}
  const networkRate=clamp(Number.isFinite(latest.focusRate)?latest.focusRate:1,FOCUS_RATE,1);focusRate+=(networkRate-focusRate)*(1-Math.exp(-delta*18));const pace=PACE*networkRate;
  const lag=clamp(now-latest.netTime-(rtt||70)/2-bufferMs,-350,110),want=latest.clock+lag*.001*pace;
- const error=want-viewClock,advance=delta*pace*clamp(1+error*9,.12,1.55);viewClock=Math.max(snapshots[0].clock,Math.min(latest.clock+.075,viewClock+Math.min(Math.max(0,error),advance)));const sample=sampled(viewClock);if(!sample)return;const {a,b,f}=sample;
+ const error=want-viewClock,advance=delta*pace*clamp(1+error*10,.18,1.45);viewClock=Math.max(viewClock,snapshots[0].clock,Math.min(latest.clock+.075,viewClock+advance));const sample=sampled(viewClock);if(!sample)return;const {a,b,f}=sample;
  const isManual=Math.hypot(mx,my)>.025;if(isManual)manualAt=now;
  if(phase==='rally'){const start=Math.max(now-50,lastFrameAt||now-delta*1000);if(now>start)frames.push({start,end:now,x:mx,y:my,rate:focusRate});while(frames.length&&frames[0].end<now-350)frames.shift();}else frames.length=0;lastFrameAt=now;
  for(let i=0;i<players.length;i++){const p=players[i],q=a.players[i],n=b.players[i],oldX=p.x,oldY=p.y;Object.assign(p,q);const target=actorTarget(q,n,a,b,f,viewClock);
