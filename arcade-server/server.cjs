@@ -12,9 +12,9 @@ const server=http.createServer((req,res)=>{
 const wss=new WebSocketServer({server,path:'/play',maxPayload:4096,perMessageDeflate:false});
 const send=(s,m)=>{if(s&&s.readyState===WebSocket.OPEN&&s.bufferedAmount<128000)s.send(JSON.stringify(m));};
 const round=(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1000)/1000:v;
-const GRACE=45000, INPUT_IDLE=400, CONNECTION_IDLE=5500, MAX_STATE_BACKLOG=8000;
+const GRACE=300000, INPUT_IDLE=400, CONNECTION_IDLE=5500, MAX_STATE_BACKLOG=8000;
 function statePacket(ws,encoded,at,tick){if(!ws||ws.readyState!==WebSocket.OPEN||ws.bufferedAmount>MAX_STATE_BACKLOG)return false;ws.send('{"type":"state","state":'+encoded+',"at":'+at+',"tick":'+tick+',"ack":'+(ws.inputSeq??-1)+'}');return true;}
-function resume(ws,m){const r=rooms.get(String(m.code));if(!r?.engine)return error(ws,'Room expired.');const i=r.slots.findIndex(s=>s&&s.token===m.token);if(i<0)return error(ws,'Reconnect token expired.');const s=r.slots[i];if(s.ws&&s.ws.readyState===WebSocket.OPEN)return error(ws,'Player still connected.');if(s.until<Date.now())return error(ws,'Reconnect window expired.');s.ws=ws;s.until=0;ws.room=r;ws.slot=i;ws.lastMove=ws.lastMessage=Date.now();ws.nextState=0;ws.lastStateEvent=-1;r.engine.reconnect(i,s.name);if(!r.host||r.host.readyState!==WebSocket.OPEN)r.host=ws;send(ws,{type:'start',you:i,state:r.engine.state(),token:s.token,code:r.code,resumed:true,at:Date.now()});}
+function resume(ws,m){const r=rooms.get(String(m.code));if(!r?.engine)return error(ws,'Room expired.');const i=r.slots.findIndex(s=>s&&s.token===m.token);if(i<0)return error(ws,'Reconnect token expired.');const s=r.slots[i];if(s.ws)return error(ws,'Player still connected.');if(s.until<Date.now())return error(ws,'Reconnect window expired.');s.ws=ws;s.until=0;ws.room=r;ws.slot=i;ws.lastMove=ws.lastMessage=Date.now();ws.nextState=0;ws.lastStateEvent=-1;r.engine.reconnect(i,s.name);if(!r.host||r.host.readyState!==WebSocket.OPEN)r.host=ws;send(ws,{type:'start',you:i,state:r.engine.state(),token:s.token,code:r.code,resumed:true,at:Date.now()});}
 const error=(s,message)=>send(s,{type:'error',message});
 const name=v=>String(v||'Player').trim().replace(/[\x00-\x1f\x7f]/g,'').slice(0,20)||'Player';
 const roster=r=>r.slots.map((s,i)=>({id:i,name:s?s.name:'AI '+(i+1),human:!!s,ready:!!s?.ready}));

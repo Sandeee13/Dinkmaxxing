@@ -261,6 +261,7 @@ function rebound(b,at){const pr=profile(b.kind),spin=clamp(b.spin||0,-2,2),top=M
 // Deterministic tape response: impact height, horizontal speed, descent and spin determine the outcome.
 function netTapeResponse(b,x,z,vx,vz){
  const h=z-NET,forward=Math.abs(b.vy),spin=b.spin||0,dir=Math.sign(b.vy)||1;
+ if(h>=-.18){b.tapeImpact={x,y:0,z:NET,age:b.age,at:clock};}
  if(h<-.14||(h<-.045&&vz<-11&&forward<22)||(h<-.105&&forward<9)){b.x=x;b.y=-dir*.035;b.z=Math.max(0,z);b.netOutcome='rejected';return false;}
  const glance=forward>23&&h>-.09,roll=!glance&&(vz>-.8||spin>.55)&&h>-.09;
  const scale=glance?clamp(.40+h*1.8,.27,.58):roll?.24:.10;
