@@ -43,7 +43,7 @@ const shotProfiles={
  drive:{speed:56,g:40,curve:112,minZ:3.00,maxT:1.55,minT:.33,deep:[7.8,21],defaultDepth:9.0,bounce:.41,carry:.86,swing:1.9,trail:4},
  drop:{speed:22,g:26,minZ:3.18,maxT:2.05,minT:.98,deep:[2.6,6.1],defaultDepth:4.4,bounce:.17,carry:.15,swing:1.15,trail:1,spin:-.5},
  lob:{speed:19,g:32,minZ:8.2,maxT:2.75,minT:1.95,deep:[15,21.7],defaultDepth:20.3,bounce:.48,carry:.48,swing:1.55,trail:2},
- smash:{speed:77,g:44,curve:160,minZ:2.96,maxT:1.42,minT:.22,deep:[10,20],bounce:.40,carry:.86,swing:2.2,trail:5},
+ smash:{speed:77,g:44,curve:160,minZ:2.96,maxT:1.42,minT:.22,deep:[8,20],defaultDepth:11.5,bounce:.26,carry:.86,swing:2.2,trail:5},
  reset:{speed:15,g:28,minZ:2.90,maxT:1.72,minT:.58,deep:[1.8,5.8],defaultDepth:3.0,bounce:.13,carry:.11,swing:.48,trail:1},
  serve:{speed:31,g:32,minZ:3.28,maxT:1.95,minT:.78,deep:[14,20],bounce:.43,carry:.67,swing:1.6,trail:2},
  servePower:{speed:53,g:39,curve:74,minZ:3.02,maxT:1.65,minT:.66,deep:[15.5,21.3],bounce:.39,carry:.83,swing:1.9,trail:4,spin:0},
@@ -109,6 +109,16 @@ function solveFlight(p,target,kind,quality,power,serve=false,impactKind=kind){
  }
  // A mishit soft ball floats up; clean dinks retain their low trajectory.
  if(!serve&&quality<.55&&['dink','deadDink','aggressiveDink','drop'].includes(k))T*=1+(.55-quality)*.28;
+ // Overhead attacks should descend toward the receiver's feet, not float above them.
+ // Solve directly for a low net crossing at the selected landing point; preserve pace
+ // unless a longer flight is necessary to clear the tape with bounded curvature.
+ if(k==='smash'&&start.z>=5.1&&f>0&&f<1){
+  const clearance=NET+.19+clamp(faceLoft,-.045,.10)+(1-quality)*.08;
+  const required=Math.max(0,2*(clearance-start.z*(1-f))/(f*(1-f)));
+  const cap=pr.curve*(.88+.12*power)*spinGravity;
+  T=Math.max(clamp(d/(pr.speed*pace),pr.minT,pr.maxT)*(1+faceAngle*.0035-.045*Math.max(0,spin)),Math.sqrt(required/cap));
+  g=Math.max(5,required/(T*T));
+ }
  const bend=k==='serveSlice'?sign(p.team)*p.lane*1.35:k==='roll'?sign(p.team)*Math.sign(dx||p.lane)*.45:0,ax=2*bend/(T*T),vx=dx/T-.5*ax*T,vy=dy/T,vz=(-start.z+.5*g*T*T)/T;
  return {...start,vx,vy,vz,g,ax,resetPop,kind:k,bounces:0,from:p.team,last:p.id,serve,landX:target.x,landY:target.y,landT:T,age:0,spin,faceAngle,impactCompression:clamp((Math.hypot(vx,vy)-22)/55,0,.68)*(.65+.35*power),netPassed:false};
 }
@@ -243,7 +253,7 @@ function rebound(b,at){const pr=profile(b.kind),spin=clamp(b.spin||0,-2,2),top=M
  const baseVz=clamp(impact*pr.bounce*(1+.15*top-.24*back),lo,hi);
  // Retain an accessible return window even for low slices. The effective rebound gravity is an arcade assist.
  const heightFloor=dead?.24+.32*pop:soft?Math.max(.30,.49-.12*back):Math.max(.43,.85-.24*back),stretch=(soft?1.46:1.25)*(1+.16*back+(dead?.18:0));
- const raisedVz=Math.max(baseVz,Math.sqrt(2*pr.g*heightFloor)),g=pr.g/(stretch*stretch),vz=raisedVz/stretch;
+ const raisedVz=Math.min(b.kind==='smash'?Math.sqrt(2*pr.g*1.65):Infinity,Math.max(baseVz,Math.sqrt(2*pr.g*heightFloor))),g=pr.g/(stretch*stretch),vz=raisedVz/stretch;
  const carry=dead?clamp(.026+.16*pop,.018,.22):clamp((pr.carry+(['reset','block'].includes(b.kind)?.22*pop:0))*(1+.26*top+.10*back),.045,1.12);
  const carryScale=dead?1/stretch:back>0?(.86+.14*Math.min(1,baseVz/raisedVz))/stretch:1/stretch;
  const lateral=!dead&&['dink','aggressiveDink'].includes(b.kind)&&Math.abs(b.vx)>Math.abs(b.vy)*.65?1.22:1;
@@ -274,7 +284,7 @@ function coastIdle(dt){for(const p of active)if(p.motionAt!==clock)motionStep(p,
 function defaultDepth(pr){return pr.defaultDepth??(pr.deep[0]+pr.deep[1])/2;}
 function dinkAimX(p){return Math.abs(p.x)<1.5?0:-Math.sign(p.x)*7.8;}
 function targetFor(p,kind,q,power,user,preview=false){const dir=-sign(p.team),op=teamPlayers(1-p.team),pr=profile(kind),a=user?aim:null;let tx=['dink','deadDink','aggressiveDink'].includes(kind)?dinkAimX(p):0,ty=kind==='drive'&&shotCount===1?19.1:defaultDepth(pr);
- if(a){tx=a.x;ty=clamp(Math.abs(a.y),...pr.deep);}else if(!user){let best=-Infinity;const depths=kind==='drive'?(shotCount===1?[18.2,19.4,20.2]:[8.6,13.5,19.4]):kind==='lob'?[19,21]:['drop','dink','reset','deadDink','aggressiveDink','block'].includes(kind)?[pr.deep[0]+.5,defaultDepth(pr),pr.deep[1]-.25]:[defaultDepth(pr)];for(const depth of depths)for(const x of [-8,-4,0,4,8]){let c=Infinity;for(const rival of op)c=Math.min(c,Math.hypot(rival.x-x,rival.y-dir*depth)+Math.max(0,(rival.recoverUntil||0)-clock)*3);const penalty=kind==='drive'&&shotCount!==1?.12*Math.abs(depth-10):0;c-=penalty;if(difficulty>0){const nearest=op.reduce((a,b)=>Math.hypot(a.x-x,a.y-dir*depth)<Math.hypot(b.x-x,b.y-dir*depth)?a:b);if((x-nearest.x)*sign(nearest.team)<0)c+=.35*difficulty;if(nearest.moveX&&Math.sign(x-nearest.x)!==Math.sign(nearest.moveX))c+=.48*difficulty;if(['drive','counter','punch','speedup','flick'].includes(kind)&&Math.abs(nearest.y)>10&&Math.abs(nearest.y)<17&&Math.abs(depth-Math.abs(nearest.y))<2)c+=1.25;}if(['drive','counter','punch','speedup','flick','roll'].includes(kind)&&op.length>1&&Math.abs(x-(op[0].x+op[1].x)/2)<2)c+=1.25;if(['dink','deadDink','aggressiveDink'].includes(kind)&&Math.abs(p.x)>1.5&&x*p.x<0)c+=1.4;c+=rand(0,.85);if(c>best){best=c;tx=x;ty=depth;}}}
+ if(a){tx=a.x;ty=clamp(Math.abs(a.y),...pr.deep);}else if(!user){let best=-Infinity;const depths=kind==='drive'?(shotCount===1?[18.2,19.4,20.2]:[8.6,13.5,19.4]):kind==='lob'?[19,21]:kind==='smash'?[8.5,11.5,14]:['drop','dink','reset','deadDink','aggressiveDink','block'].includes(kind)?[pr.deep[0]+.5,defaultDepth(pr),pr.deep[1]-.25]:[defaultDepth(pr)];for(const depth of depths)for(const x of [-8,-4,0,4,8]){let c=Infinity;for(const rival of op)c=Math.min(c,Math.hypot(rival.x-x,rival.y-dir*depth)+Math.max(0,(rival.recoverUntil||0)-clock)*3);const penalty=kind==='drive'&&shotCount!==1?.12*Math.abs(depth-10):0;c-=penalty;if(difficulty>0){const nearest=op.reduce((a,b)=>Math.hypot(a.x-x,a.y-dir*depth)<Math.hypot(b.x-x,b.y-dir*depth)?a:b);if((x-nearest.x)*sign(nearest.team)<0)c+=.35*difficulty;if(nearest.moveX&&Math.sign(x-nearest.x)!==Math.sign(nearest.moveX))c+=.48*difficulty;if(['drive','counter','punch','speedup','flick'].includes(kind)&&Math.abs(nearest.y)>10&&Math.abs(nearest.y)<17&&Math.abs(depth-Math.abs(nearest.y))<2)c+=1.25;}if(['drive','counter','punch','speedup','flick','roll'].includes(kind)&&op.length>1&&Math.abs(x-(op[0].x+op[1].x)/2)<2)c+=1.25;if(['dink','deadDink','aggressiveDink'].includes(kind)&&Math.abs(p.x)>1.5&&x*p.x<0)c+=1.4;c+=rand(0,.85);if(c>best){best=c;tx=x;ty=depth;}}}
  // Power changes speed/arc, with a small extra depth only for aggressive overcharge.
  if((kind==='drive'||kind==='smash')&&power>.88)ty+=(power-.88)*9;
  if(kind==='lob'&&power>.93)ty+=(power-.93)*4;
