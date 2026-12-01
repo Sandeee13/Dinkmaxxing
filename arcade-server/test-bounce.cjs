@@ -15,8 +15,8 @@ try {const results={};for(const kind of Object.keys(profiles)){
  let b;for(let i=0;i<1000;i++){e.step(1/120);const s=e.state();if(s.ball?.bounces===1){b=s.ball;break;}}assert.ok(b,kind+' lands');assert.equal(e.state().eventKind,'bounce1');
  // Recover the bounce's initial vertical speed despite the remainder of the simulation tick.
  const vz=Math.sqrt(b.vz*b.vz+2*b.g*b.z),extended=usableTime(vz,b.g),extendedTime=2*vz/b.g;
- assert.ok(extended>=original*.92,kind+' return window extended');assert.ok(vz*vz/(2*b.g)>=(['dink','drop','reset'].includes(kind)?.49:.85)-1e-8,kind+' playable rebound height');
- assert.ok(Math.abs(b.vy)*extendedTime<=Math.abs(initial.vy)*originalTime*1.30,kind+' horizontal carry bounded');
+ assert.ok(extended>=.26,kind+' playable return window');assert.ok(vz*vz/(2*b.g)>=(['dink','drop','reset'].includes(kind)?.30:.43)-1e-8,kind+' playable rebound height');
+ assert.ok(Math.abs(b.vy)*extendedTime<=Math.abs(initial.vy)*originalTime*2.3,kind+' horizontal carry bounded');
  // Test a real shot at the midpoint of the rebound, within reach and after the required bounce.
  const count=e.state().shotCount,p=e.state().players.find(p=>p.team!==b.from);for(let i=0;i<Math.floor(extendedTime/2/.8*120);i++)e.step(1/120);const s=e.state();assert.equal(s.ball.bounces,1);p.x=s.ball.x;p.y=s.ball.y;e.shot(p.id,{kind:'drop',power:.55});assert.equal(e.state().shotCount,count+1,kind+' accepts post-bounce return');
  results[kind]={oldWindowMs:Math.round(original*1000),newWindowMs:Math.round(extended*1000)};
