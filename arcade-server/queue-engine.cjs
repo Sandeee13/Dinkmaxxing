@@ -24,6 +24,13 @@ const pairings=[[0,1,2,3],[0,2,1,3],[0,3,1,2]];
 function quartets(pool,visit){for(let a=0;a<pool.length-3;a++)for(let b=a+1;b<pool.length-2;b++)for(let c=b+1;c<pool.length-1;c++)for(let d=c+1;d<pool.length;d++){const p=[pool[a],pool[b],pool[c],pool[d]];if(visit(p))return true;}return false;}
 function teamsFor(s,p){return pairings.map(([a,b,c,d])=>[[p[a],p[b]],[p[c],p[d]]]).filter(m=>m.every(([a,b])=>differentPartners(s,a,b)));}
 function group(s,p){if(p.some(i=>s.busy.has(i)))return 'mixed';const r=s.result[p[0]];return p.every(i=>s.result[i]===r)?(r||'new'):'mixed';}
+// Prefer two balanced W+L teams, then four players with the same result.
+// A busy player's next result is unknown, even if they have older results.
+function resultRank(s,m){
+ const p=m.flat();if(p.some(i=>s.busy.has(i)||!['W','L'].includes(s.result[i])))return 0;
+ if(m.every(t=>t.some(i=>s.result[i]==='W')&&t.some(i=>s.result[i]==='L')))return -2;
+ return p.every(i=>s.result[i]===s.result[p[0]])?-1:0;
+}
 function isAvailable(p){return !p.attendance||p.attendance==='active';}
 // Reserve a four-player bench whenever eight or more active players are present.
 function courtLimit(players,courts){const n=players.filter(isAvailable).length;return Math.min(courts,Math.max(1,Math.floor((n-(n>=8?4:0))/4)));}
@@ -77,14 +84,14 @@ function candidates(players,s){
  const circles=circleOptions(s,f),best=[];
  function score(m){
   const p=m.flat(),used=m.map(([a,b])=>s.seen[a][b]);
-  const g=p.some(i=>s.busy.has(i))?'unknown':group(s,p),opp=m[0].reduce((n,a)=>n+m[1].reduce((v,b)=>v+s.opponents[a][b]**2,0),0),
+  const opp=m[0].reduce((n,a)=>n+m[1].reduce((v,b)=>v+s.opponents[a][b]**2,0),0),
    imbalance=Math.abs(m[0].filter(i=>s.result[i]==='W').length-m[1].filter(i=>s.result[i]==='W').length);
   // Give an extra reward to a first partnership for the least-connected players.
   const coverage=m.reduce((v,[a,b])=>v+(s.seen[a][b]?0:1/(1+s.degree[a])+1/(1+s.degree[b])),0);
   const repeatedGroup=p.filter(i=>s.lastGroup[i]?.length===3&&s.lastGroup[i].every(j=>p.includes(j))).length;
   const maxOpp=Math.max(...m[0].flatMap(a=>m[1].map(b=>s.opponents[a][b])));
   // Preserve fairness, partnership coverage and anti-rematch guards first.
-  const rank=[used.filter(n=>n>0).length,Math.max(...used),used[0]+used[1],-coverage,p.filter(i=>s.busy.has(i)).length,p.filter(i=>s.cooling[i]).length,repeatedGroup,(g==='W'||g==='L')?-1:0,maxOpp,-p.reduce((v,i)=>v+s.rests[i],0),imbalance,opp,p.reduce((v,i)=>v+s.last[i],0)];
+  const rank=[used.filter(n=>n>0).length,Math.max(...used),used[0]+used[1],-coverage,p.filter(i=>s.busy.has(i)).length,p.filter(i=>s.cooling[i]).length,repeatedGroup,resultRank(s,m),maxOpp,-p.reduce((v,i)=>v+s.rests[i],0),imbalance,opp,p.reduce((v,i)=>v+s.last[i],0)];
   if(best.length>=BRANCH&&!better(rank,best.at(-1).rank))return;
   const pos=best.findIndex(x=>better(rank,x.rank));best.splice(pos<0?best.length:pos,0,{m,rank});if(best.length>BRANCH)best.pop();
  }
@@ -123,6 +130,6 @@ function lookAhead(players,matches,locked=null){
  return {next:path[0],plan:path.slice(1).map(({teams})=>({teams}))};
 }
 function pick(players,matches){const p=lookAhead(players,matches);return p.next||{error:p.error};}
-const api={model,pick,lookAhead,validLineup,readyLineup,group,courtLimit};if(typeof module!=='undefined')module.exports=api;else root.Dinkmaxxing=api;
+const api={model,pick,lookAhead,validLineup,readyLineup,group,courtLimit,resultRank};if(typeof module!=='undefined')module.exports=api;else root.Dinkmaxxing=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 
