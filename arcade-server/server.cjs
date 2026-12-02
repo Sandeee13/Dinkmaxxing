@@ -11,7 +11,9 @@ const server=http.createServer((req,res)=>{
  const file=sprite?url.pathname.slice(1):files[url.pathname],type=sprite?'image/png':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.jpg')?'image/jpeg':file.endsWith('.mp3')?'audio/mpeg':'text/html; charset=utf-8';
  fs.stat(path.join(root,file),(e,st)=>{if(e){res.writeHead(404);return res.end('Not found');}res.writeHead(200,{'Content-Type':type,'Content-Length':st.size,'Cache-Control':sprite?'public, max-age=86400':file.endsWith('.mp3')?'public, max-age=86400':'no-cache','X-Content-Type-Options':'nosniff'});if(req.method==='HEAD')return res.end();fs.createReadStream(path.join(root,file)).pipe(res);});
 });
-const wss=new WebSocketServer({server,path:'/play',maxPayload:4096,perMessageDeflate:false});
+const wss=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false});
+const queueWss=queueAPI.attachSocket();
+server.on('upgrade',(req,socket,head)=>{let pathname;try{pathname=new URL(req.url,'http://localhost').pathname;}catch{socket.destroy();return;}const target=pathname==='/play'?wss:pathname==='/queue-live'?queueWss:null;if(!target){socket.destroy();return;}target.handleUpgrade(req,socket,head,ws=>target.emit('connection',ws,req));});
 const send=(s,m)=>{if(s&&s.readyState===WebSocket.OPEN&&s.bufferedAmount<128000)s.send(JSON.stringify(m));};
 const round=(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1000)/1000:v;
 const GRACE=300000, INPUT_IDLE=400, CONNECTION_IDLE=5500, MAX_STATE_BACKLOG=8000;
@@ -69,6 +71,6 @@ const timer=setInterval(()=>{
  }}
 },8);
 const heartbeat=setInterval(()=>{const now=Date.now();for(const ws of wss.clients){if(!ws.alive){ws.terminate();continue;}ws.alive=false;ws.lastPing=now;ws.ping();}for(const r of rooms.values()){if(r.engine){for(let i=0;i<4;i++)if(r.slots[i]&&!r.slots[i].ws&&r.slots[i].until<now)r.slots[i]=null;if(!r.slots.some(Boolean))rooms.delete(r.code);}else if(now-r.created>3600000){for(const s of r.slots)if(s?.ws)s.ws.close(1000,'Lobby expired');rooms.delete(r.code);}}},5000);heartbeat.unref();
-server.on('close',()=>{clearInterval(timer);clearInterval(heartbeat);});
+server.on('close',()=>{clearInterval(timer);clearInterval(heartbeat);queueWss.close();});
 server.listen(process.env.PORT||10000,'0.0.0.0');
-module.exports={server,wss,rooms};
+module.exports={server,wss,rooms,queueWss};
