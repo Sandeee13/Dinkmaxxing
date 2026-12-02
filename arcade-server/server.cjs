@@ -1,9 +1,11 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{WebSocketServer,WebSocket}=require('ws'),makeEngine=require('./engine.cjs');
+const queueAPI=require('./queue-api.cjs');
 const root=path.resolve(__dirname,'..'),rooms=new Map();
 const files={'/':'index.html','/index.html':'index.html','/logo.jpg':'logo.jpg','/arcade.html':'arcade.html','/arcade-online.js':'arcade-online.js','/arcade-config.js':'arcade-config.js','/Skibidinks-Kitchen-Rally.mp3':'Skibidinks-Kitchen-Rally.mp3'};
 const server=http.createServer((req,res)=>{
  let url;try{url=new URL(req.url,'http://localhost');}catch{res.writeHead(400);return res.end();}
+ if(queueAPI(req,res,url))return;
  if(url.pathname==='/health'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({ok:true,rooms:rooms.size}));}
  const sprite=/^\/arcade-sprites\/athlete-[0-3]-(?:[0-9]|1[0-5])(?:-(?:m|f|b?[012]))?\.png$/.test(url.pathname);if((!Object.hasOwn(files,url.pathname)&&!sprite)||!['GET','HEAD'].includes(req.method)){res.writeHead(404);return res.end('Not found');}
  const file=sprite?url.pathname.slice(1):files[url.pathname],type=sprite?'image/png':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.jpg')?'image/jpeg':file.endsWith('.mp3')?'audio/mpeg':'text/html; charset=utf-8';

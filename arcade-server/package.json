@@ -24,7 +24,9 @@
     "test:stability": "node test-stability.cjs",
     "test:physics": "node test-physics.cjs",
     "test:rejoin": "node test-rejoin.cjs",
-    "test:receive": "node test-receive.cjs"
+    "test:receive": "node test-receive.cjs",
+    "test:queue": "node test-queue-shared.cjs",
+    "test:lookahead": "node test-queue-lookahead.cjs"
   },
   "dependencies": {
     "ws": "8.18.3"
