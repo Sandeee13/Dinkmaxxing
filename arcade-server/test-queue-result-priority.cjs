@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'), E=require('./queue-engine.cjs'),{fresh,mutate}=require('./queue-state.cjs');
 const players=Array.from({length:16},(_,i)=>({id:'p'+(i+1),name:'P'+(i+1)}));
 const matches=Array.from({length:4},(_,i)=>({id:'m'+(i+1),assigned:2*i+1,finished:2*i+2,status:'done',winner:0,teams:[[players[i*2].id,players[15-i*2].id],[players[i*2+1].id,players[14-i*2].id]]}));
-const initial=E.model(players,matches),first=E.pick(players,matches);assert.equal(first.group,'mixed');assert(E.validLineup(players,matches,first.teams));const indices=first.teams.map(t=>t.map(id=>initial.ids.indexOf(id)));assert.equal(E.resultRank(initial,indices),-2);assert(indices.every(t=>t.map(i=>initial.result[i]).sort().join('')==='LW'));
+const initial=E.model(players,matches),first=E.pick(players,matches);assert.equal(first.group,'mixed');assert(E.validLineup(players,matches,first.teams));const indices=first.teams.map(t=>t.map(id=>initial.ids.indexOf(id)));assert(E.resultRank(initial,indices)<=-2);assert(indices.every(t=>t.map(i=>initial.result[i]).sort().join('')==='LW'));
 // Test ranking in isolation: mixed teams first, all other result patterns neutral;
 // W+W versus L+L and unknown outcomes receive no preference.
 const fixture={result:['W','W','L','L','W','W','L','L',null],busy:new Set()};

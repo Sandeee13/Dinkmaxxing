@@ -1,0 +1,5 @@
+# Queue v4.2: Previous winning pair split
+
+Among eligible partnership-diverse candidates, prefer W+L versus W+L where the two winners were teammates in their most recent completed match. Prefer splitting both original teams from that same match when possible, then splitting the winning pair with other losers, then ordinary mixed teams. Other result patterns remain neutral. Currently playing or unplayed players do not receive a known-result bonus. Equal game counts, immediate partner exclusion, round-robin partnership coverage, locked next-up lineups and three-match look-ahead remain in place. This is a preference, not a guarantee: already locked lineups and higher-priority fairness rules may prevent the split in the players' immediate next match. No UI, automatic alert or Arcade changes.
+
+Validation: targeted previous-pair rank and actual scheduler selection test passed; exact locked promotion tested; existing mixed-result test passed across 211 assignments and two full partnership cycles for 8, 12 and 16 players. Browser and live Render not retested in this release. Deploy between sessions.

@@ -24,11 +24,21 @@ const pairings=[[0,1,2,3],[0,2,1,3],[0,3,1,2]];
 function quartets(pool,visit){for(let a=0;a<pool.length-3;a++)for(let b=a+1;b<pool.length-2;b++)for(let c=b+1;c<pool.length-1;c++)for(let d=c+1;d<pool.length;d++){const p=[pool[a],pool[b],pool[c],pool[d]];if(visit(p))return true;}return false;}
 function teamsFor(s,p){return pairings.map(([a,b,c,d])=>[[p[a],p[b]],[p[c],p[d]]]).filter(m=>m.every(([a,b])=>differentPartners(s,a,b)));}
 function group(s,p){if(p.some(i=>s.busy.has(i)))return 'mixed';const r=s.result[p[0]];return p.every(i=>s.result[i]===r)?(r||'new'):'mixed';}
-// Prefer W+L versus W+L; all other result patterns are neutral fallbacks.
+// Prefer splitting the actual previous winning pair across two mixed teams.
+// If possible, split the losing pair from that same match too. Other result patterns are neutral.
 // A busy player's next result is unknown, even if they have older results.
 function resultRank(s,m){
  const p=m.flat();if(p.some(i=>s.busy.has(i)||!['W','L'].includes(s.result[i])))return 0;
- if(m.every(t=>t.some(i=>s.result[i]==='W')&&t.some(i=>s.result[i]==='L')))return -2;
+ if(m.every(t=>t.some(i=>s.result[i]==='W')&&t.some(i=>s.result[i]==='L'))){
+  const [w1,w2]=m.map(t=>t.find(i=>s.result[i]==='W'));
+  const [l1,l2]=m.map(t=>t.find(i=>s.result[i]==='L'));
+  // Only use the most recent teammates of both players, never a stale win.
+  if(s.recent?.[w1]===w2&&s.recent?.[w2]===w1&&s.last?.[w1]===s.last?.[w2]){
+   if(s.recent[l1]===l2&&s.recent[l2]===l1&&s.last[l1]===s.last[w1]&&s.last[l2]===s.last[w1])return -4;
+   return -3;
+  }
+  return -2;
+ }
  return 0;
 }
 function isAvailable(p){return !p.attendance||p.attendance==='active';}
