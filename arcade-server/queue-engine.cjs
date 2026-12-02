@@ -24,12 +24,12 @@ const pairings=[[0,1,2,3],[0,2,1,3],[0,3,1,2]];
 function quartets(pool,visit){for(let a=0;a<pool.length-3;a++)for(let b=a+1;b<pool.length-2;b++)for(let c=b+1;c<pool.length-1;c++)for(let d=c+1;d<pool.length;d++){const p=[pool[a],pool[b],pool[c],pool[d]];if(visit(p))return true;}return false;}
 function teamsFor(s,p){return pairings.map(([a,b,c,d])=>[[p[a],p[b]],[p[c],p[d]]]).filter(m=>m.every(([a,b])=>differentPartners(s,a,b)));}
 function group(s,p){if(p.some(i=>s.busy.has(i)))return 'mixed';const r=s.result[p[0]];return p.every(i=>s.result[i]===r)?(r||'new'):'mixed';}
-// Prefer two balanced W+L teams, then four players with the same result.
+// Prefer W+L versus W+L; all other result patterns are neutral fallbacks.
 // A busy player's next result is unknown, even if they have older results.
 function resultRank(s,m){
  const p=m.flat();if(p.some(i=>s.busy.has(i)||!['W','L'].includes(s.result[i])))return 0;
  if(m.every(t=>t.some(i=>s.result[i]==='W')&&t.some(i=>s.result[i]==='L')))return -2;
- return p.every(i=>s.result[i]===s.result[p[0]])?-1:0;
+ return 0;
 }
 function isAvailable(p){return !p.attendance||p.attendance==='active';}
 // Reserve a four-player bench whenever eight or more active players are present.
@@ -84,14 +84,14 @@ function candidates(players,s){
  const circles=circleOptions(s,f),best=[];
  function score(m){
   const p=m.flat(),used=m.map(([a,b])=>s.seen[a][b]);
-  const opp=m[0].reduce((n,a)=>n+m[1].reduce((v,b)=>v+s.opponents[a][b]**2,0),0),
-   imbalance=Math.abs(m[0].filter(i=>s.result[i]==='W').length-m[1].filter(i=>s.result[i]==='W').length);
+  const opp=m[0].reduce((n,a)=>n+m[1].reduce((v,b)=>v+s.opponents[a][b]**2,0),0);
   // Give an extra reward to a first partnership for the least-connected players.
   const coverage=m.reduce((v,[a,b])=>v+(s.seen[a][b]?0:1/(1+s.degree[a])+1/(1+s.degree[b])),0);
   const repeatedGroup=p.filter(i=>s.lastGroup[i]?.length===3&&s.lastGroup[i].every(j=>p.includes(j))).length;
   const maxOpp=Math.max(...m[0].flatMap(a=>m[1].map(b=>s.opponents[a][b])));
-  // Preserve fairness, partnership coverage and anti-rematch guards first.
-  const rank=[used.filter(n=>n>0).length,Math.max(...used),used[0]+used[1],-coverage,p.filter(i=>s.busy.has(i)).length,p.filter(i=>s.cooling[i]).length,repeatedGroup,resultRank(s,m),maxOpp,-p.reduce((v,i)=>v+s.rests[i],0),imbalance,opp,p.reduce((v,i)=>v+s.last[i],0)];
+  // Equal counts and immediate partner changes are hard constraints. Preserve
+  // partnership-cycle coverage first; mixed results precede soft rest/group tie-breaks.
+  const rank=[used.filter(n=>n>0).length,Math.max(...used),used[0]+used[1],resultRank(s,m),-coverage,p.filter(i=>s.busy.has(i)).length,p.filter(i=>s.cooling[i]).length,repeatedGroup,maxOpp,-p.reduce((v,i)=>v+s.rests[i],0),opp,p.reduce((v,i)=>v+s.last[i],0)];
   if(best.length>=BRANCH&&!better(rank,best.at(-1).rank))return;
   const pos=best.findIndex(x=>better(rank,x.rank));best.splice(pos<0?best.length:pos,0,{m,rank});if(best.length>BRANCH)best.pop();
  }
@@ -114,12 +114,12 @@ function lineup(s,m){return {teams:m.map(t=>t.map(i=>s.ids[i])),group:group(s,m.
 function lookAhead(players,matches,locked=null){
  const initial=model(players,matches),f=fairPool(players,initial);if(f.error)return {error:f.error,plan:[]};
  const fixed=locked&&validLineup(players,matches,locked.teams)?locked:null;
- let beam=[{s:initial,path:[],rank:Array(13).fill(0)}];
- if(fixed){const m=fixed.teams.map(t=>t.map(id=>initial.ids.indexOf(id)));beam=[{s:projected(initial,m,players),path:[lineup(initial,m)],rank:Array(13).fill(0)}];}
+ let beam=[{s:initial,path:[],rank:Array(12).fill(0)}];
+ if(fixed){const m=fixed.teams.map(t=>t.map(id=>initial.ids.indexOf(id)));beam=[{s:projected(initial,m,players),path:[lineup(initial,m)],rank:Array(12).fill(0)}];}
  for(let depth=beam[0].path.length;depth<HORIZON;depth++){
   const next=[];
   for(const node of beam)for(const c of candidates(players,node.s)){
-   const rank=node.rank.map((v,i)=>v+(i===7&&depth>0?0:c.rank[i]));const path=[...node.path,lineup(node.s,c.m)];
+   const rank=node.rank.map((v,i)=>v+(i===3&&depth>0?0:c.rank[i]));const path=[...node.path,lineup(node.s,c.m)];
    if(next.length>=WIDTH&&!better(rank,next.at(-1).rank))continue;
    const pos=next.findIndex(x=>better(rank,x.rank));next.splice(pos<0?next.length:pos,0,{s:projected(node.s,c.m,players),path,rank});if(next.length>WIDTH)next.pop();
   }
