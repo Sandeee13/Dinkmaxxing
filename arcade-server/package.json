@@ -27,7 +27,8 @@
     "test:receive": "node test-receive.cjs",
     "test:queue": "node test-queue-shared.cjs",
     "test:lookahead": "node test-queue-lookahead.cjs",
-    "test:queue-websocket": "node test-queue-websocket.cjs"
+    "test:queue-websocket": "node test-queue-websocket.cjs",
+    "test:queue-result-priority": "node test-queue-result-priority.cjs"
   },
   "dependencies": {
     "ws": "8.18.3"

@@ -4,10 +4,11 @@
 const key=(a,b)=>a<b?`${a}:${b}`:`${b}:${a}`;
 function model(players, matches){
  const ids=players.map(p=>p.id), n=ids.length, ix=new Map(ids.map((id,i)=>[id,i]));
- const counts=Array(n).fill(0), seen=Array.from({length:n},()=>Array(n).fill(0)), opponents=Array.from({length:n},()=>Array(n).fill(0)), degree=Array(n).fill(0), result=Array(n).fill(null), last=Array(n).fill(-1), recent=Array(n).fill(null), busy=new Set();
+ const counts=Array(n).fill(0), seen=Array.from({length:n},()=>Array(n).fill(0)), opponents=Array.from({length:n},()=>Array(n).fill(0)), degree=Array(n).fill(0), result=Array(n).fill(null), last=Array(n).fill(-1), recent=Array(n).fill(null), lastGroup=Array(n).fill(null), busy=new Set();
  for(const m of matches){
   const t=m.teams.map(team=>team.map(id=>ix.get(id)));
   for(const team of t){const [a,b]=team; recent[a]=b;recent[b]=a; if(!seen[a][b]){degree[a]++;degree[b]++;}seen[a][b]++;seen[b][a]++;for(const i of team){counts[i]++;if(m.status==='active')busy.add(i);}}
+  for(const i of t.flat())lastGroup[i]=t.flat().filter(j=>j!==i);
   for(const a of t[0])for(const b of t[1]){opponents[a][b]++;opponents[b][a]++;}
   if(m.status==='done')for(let side=0;side<2;side++)for(const i of t[side]){const order=m.finished||0;if(order>=last[i]){last[i]=order;result[i]=side===m.winner?'W':'L';}}
  }
@@ -15,14 +16,14 @@ function model(players, matches){
  // A rest opportunity is an assignment that starts AFTER a player's last match ends.
  const latestStart=matches.reduce((v,m)=>Math.max(v,Number(m.assigned)||Number(String(m.id||'').replace(/^m/,''))||0),-1);
  const cooling=last.map(t=>t>=0&&t>=latestStart);
- return {ids,n,counts,seen,opponents,degree,result,last,recent,busy,rests,cooling};
+ return {ids,n,counts,seen,opponents,degree,result,last,recent,lastGroup,busy,rests,cooling};
 }
 // A player may never partner with either player's most recent teammate.
 function differentPartners(s,a,b){return s.recent[a]!==b&&s.recent[b]!==a;}
 const pairings=[[0,1,2,3],[0,2,1,3],[0,3,1,2]];
 function quartets(pool,visit){for(let a=0;a<pool.length-3;a++)for(let b=a+1;b<pool.length-2;b++)for(let c=b+1;c<pool.length-1;c++)for(let d=c+1;d<pool.length;d++){const p=[pool[a],pool[b],pool[c],pool[d]];if(visit(p))return true;}return false;}
 function teamsFor(s,p){return pairings.map(([a,b,c,d])=>[[p[a],p[b]],[p[c],p[d]]]).filter(m=>m.every(([a,b])=>differentPartners(s,a,b)));}
-function group(s,p){const r=s.result[p[0]];return p.every(i=>s.result[i]===r)?(r||'new'):'mixed';}
+function group(s,p){if(p.some(i=>s.busy.has(i)))return 'mixed';const r=s.result[p[0]];return p.every(i=>s.result[i]===r)?(r||'new'):'mixed';}
 function isAvailable(p){return !p.attendance||p.attendance==='active';}
 // Reserve a four-player bench whenever eight or more active players are present.
 function courtLimit(players,courts){const n=players.filter(isAvailable).length;return Math.min(courts,Math.max(1,Math.floor((n-(n>=8?4:0))/4)));}
@@ -38,15 +39,25 @@ function fairPool(players,s){
  return {pool,levels,active};
 }
 function fairQuartet(s,p,levels){return p.map(i=>s.counts[i]).sort((a,b)=>a-b).every((n,i)=>n===levels[i]);}
-// Circle method: for a stable roster divisible by four, every round has a
-// disjoint perfect matching, and all pairs occur once in n-1 rounds.
-function circlePartners(s,f){
- const a=f.active.slice(), map=new Map();
- if(a.length%4!==0)return map;
- const round=Math.min(...a.map(i=>s.counts[i]))%(a.length-1);
- for(let r=0;r<round;r++)a.splice(1,0,a.pop());
- for(let i=0;i<a.length/2;i++){const x=a[i],y=a[a.length-1-i];map.set(x,y);map.set(y,x);}
- return map;
+// Reorder unused circle factors while retaining every partnership in a cycle.
+function circleOptions(s,f){
+ const a=f.active.slice(),n=a.length,options=[];
+ if(n%4!==0||n<4)return options;
+ const min=Math.min(...a.map(i=>s.counts[i])),base=Math.floor(min/(n-1));
+ if(a.some(i=>s.counts[i]>min+1))return options;
+ const advanced=new Set(a.filter(i=>s.counts[i]>min));
+ for(const i of a)for(const j of a)if(i!==j&&(s.seen[i][j]<base||s.seen[i][j]>base+1))return [];
+ for(let r=0;r<n-1;r++){
+  const pairs=[];let valid=true;
+  for(let i=0;i<n/2;i++){
+   const x=a[i],y=a[n-1-i],ax=advanced.has(x),ay=advanced.has(y);
+   if(ax!==ay||s.seen[x][y]!==base+(ax?1:0)||(ax&&(s.recent[x]!==y||s.recent[y]!==x))){valid=false;break;}
+   if(!ax)pairs.push([x,y]);
+  }
+  if(valid&&pairs.length>=2)options.push(pairs);
+  a.splice(1,0,a.pop());
+ }
+ return options;
 }
 function validLineup(players,matches,teams){
  if(!Array.isArray(teams)||teams.length!==2||!teams.every(t=>Array.isArray(t)&&t.length===2))return false;
@@ -63,43 +74,45 @@ const HORIZON=3, WIDTH=3, BRANCH=5;
 const better=(a,b)=>{if(!b)return true;for(let i=0;i<a.length;i++){if(a[i]!==b[i])return a[i]<b[i];}return false;};
 function candidates(players,s){
  const f=fairPool(players,s),pool=f.pool;if(f.error||pool.length<4)return [];
- const circle=circlePartners(s,f),best=[];
+ const circles=circleOptions(s,f),best=[];
  function score(m){
   const p=m.flat(),used=m.map(([a,b])=>s.seen[a][b]);
-  const g=group(s,p),opp=m[0].reduce((n,a)=>n+m[1].reduce((v,b)=>v+s.opponents[a][b]**2,0),0),
+  const g=p.some(i=>s.busy.has(i))?'unknown':group(s,p),opp=m[0].reduce((n,a)=>n+m[1].reduce((v,b)=>v+s.opponents[a][b]**2,0),0),
    imbalance=Math.abs(m[0].filter(i=>s.result[i]==='W').length-m[1].filter(i=>s.result[i]==='W').length);
   // Give an extra reward to a first partnership for the least-connected players.
   const coverage=m.reduce((v,[a,b])=>v+(s.seen[a][b]?0:1/(1+s.degree[a])+1/(1+s.degree[b])),0);
-  const rank=[used.filter(n=>n>0).length,Math.max(...used),used[0]+used[1],circle.size?m.filter(([a,b])=>circle.get(a)!==b).length:0,-coverage,p.filter(i=>s.busy.has(i)).length,p.filter(i=>s.cooling[i]).length,-p.reduce((v,i)=>v+s.rests[i],0),g==='mixed'?1:0,imbalance,opp,p.reduce((v,i)=>v+s.last[i],0)];
+  const repeatedGroup=p.filter(i=>s.lastGroup[i]?.length===3&&s.lastGroup[i].every(j=>p.includes(j))).length;
+  const maxOpp=Math.max(...m[0].flatMap(a=>m[1].map(b=>s.opponents[a][b])));
+  // Preserve fairness, partnership coverage and anti-rematch guards first.
+  const rank=[used.filter(n=>n>0).length,Math.max(...used),used[0]+used[1],-coverage,p.filter(i=>s.busy.has(i)).length,p.filter(i=>s.cooling[i]).length,repeatedGroup,(g==='W'||g==='L')?-1:0,maxOpp,-p.reduce((v,i)=>v+s.rests[i],0),imbalance,opp,p.reduce((v,i)=>v+s.last[i],0)];
   if(best.length>=BRANCH&&!better(rank,best.at(-1).rank))return;
   const pos=best.findIndex(x=>better(rank,x.rank));best.splice(pos<0?best.length:pos,0,{m,rank});if(best.length>BRANCH)best.pop();
  }
- // In a clean circle round, disjoint prescribed pairs already guarantee no
- // repeats and full coverage; searching only these keeps large rosters cheap.
- if(circle.size){const pairs=pool.filter(i=>i<circle.get(i)&&pool.includes(circle.get(i))).map(i=>[i,circle.get(i)]);
-  for(let a=0;a<pairs.length;a++)for(let b=a+1;b<pairs.length;b++){const m=[pairs[a],pairs[b]];if(fairQuartet(s,m.flat(),f.levels)&&m.every(([x,y])=>differentPartners(s,x,y)&&!s.seen[x][y]))score(m);}
-  if(best.length)return best;
- }
+ // Compare all unused factors when a new round begins.
+ if(circles.length){for(const pairs of circles){
+  for(let a=0;a<pairs.length;a++)for(let b=a+1;b<pairs.length;b++){const m=[pairs[a],pairs[b]];if(fairQuartet(s,m.flat(),f.levels)&&m.every(([x,y])=>differentPartners(s,x,y)))score(m);}
+ }if(best.length)return best;}
  quartets(pool,p=>{if(fairQuartet(s,p,f.levels))for(const m of teamsFor(s,p))score(m);return false;});return best;
 }
 function projected(s,m,players){
- const t={...s,counts:s.counts.slice(),seen:s.seen.map(r=>r.slice()),opponents:s.opponents.map(r=>r.slice()),degree:s.degree.slice(),recent:s.recent.slice(),result:s.result.slice(),last:s.last.slice(),rests:s.rests.slice(),cooling:Array(s.n).fill(false),busy:new Set()};
+ const t={...s,counts:s.counts.slice(),seen:s.seen.map(r=>r.slice()),opponents:s.opponents.map(r=>r.slice()),degree:s.degree.slice(),recent:s.recent.slice(),lastGroup:s.lastGroup.slice(),result:s.result.slice(),last:s.last.slice(),rests:s.rests.slice(),cooling:Array(s.n).fill(false),busy:new Set()};
  const chosen=new Set(m.flat()),order=Math.max(0,...s.last)+1;
  // We forecast assignment order, not court completion times or winners.
  for(let i=0;i<s.n;i++){if(s.busy.has(i))t.result[i]=null;if(chosen.has(i)){t.counts[i]++;t.result[i]=null;t.last[i]=order;t.rests[i]=0;t.cooling[i]=true;}else if(isAvailable(players[i]))t.rests[i]++;}
  for(const [a,b] of m){if(!t.seen[a][b]){t.degree[a]++;t.degree[b]++;}t.seen[a][b]++;t.seen[b][a]++;t.recent[a]=b;t.recent[b]=a;}
+ for(const i of m.flat())t.lastGroup[i]=m.flat().filter(j=>j!==i);
  for(const a of m[0])for(const b of m[1]){t.opponents[a][b]++;t.opponents[b][a]++;}return t;
 }
 function lineup(s,m){return {teams:m.map(t=>t.map(i=>s.ids[i])),group:group(s,m.flat()),restRepeats:m.flat().filter(i=>s.cooling[i]).length};}
 function lookAhead(players,matches,locked=null){
  const initial=model(players,matches),f=fairPool(players,initial);if(f.error)return {error:f.error,plan:[]};
  const fixed=locked&&validLineup(players,matches,locked.teams)?locked:null;
- let beam=[{s:initial,path:[],rank:Array(12).fill(0)}];
- if(fixed){const m=fixed.teams.map(t=>t.map(id=>initial.ids.indexOf(id)));beam=[{s:projected(initial,m,players),path:[lineup(initial,m)],rank:Array(12).fill(0)}];}
+ let beam=[{s:initial,path:[],rank:Array(13).fill(0)}];
+ if(fixed){const m=fixed.teams.map(t=>t.map(id=>initial.ids.indexOf(id)));beam=[{s:projected(initial,m,players),path:[lineup(initial,m)],rank:Array(13).fill(0)}];}
  for(let depth=beam[0].path.length;depth<HORIZON;depth++){
   const next=[];
   for(const node of beam)for(const c of candidates(players,node.s)){
-   const rank=node.rank.map((v,i)=>v+c.rank[i]);const path=[...node.path,lineup(node.s,c.m)];
+   const rank=node.rank.map((v,i)=>v+(i===7&&depth>0?0:c.rank[i]));const path=[...node.path,lineup(node.s,c.m)];
    if(next.length>=WIDTH&&!better(rank,next.at(-1).rank))continue;
    const pos=next.findIndex(x=>better(rank,x.rank));next.splice(pos<0?next.length:pos,0,{s:projected(node.s,c.m,players),path,rank});if(next.length>WIDTH)next.pop();
   }
