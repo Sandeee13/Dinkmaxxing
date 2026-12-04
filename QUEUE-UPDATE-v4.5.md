@@ -1,0 +1,5 @@
+# Dinkmaxxing Queue v4.5 + Arcade v6.12
+- Break immediately cancels an uncompleted current assignment. A fair, idle single-player replacement is preferred; if none qualifies, the scheduler re-forms the court using its existing equal-count and partner constraints. With no fair ready lineup, the court waits. Other occupied courts are not interrupted. Leave still takes effect after the current match.
+- Manage players > Add games: enter 1–100 past games and optionally select a partner per game. Known partnerships add one game to each teammate and update both sides of the partnership matrix. Unknown partners add credit only to the chosen player. Opponents and results are unknown, not invented; manual games count toward fairness, standings and personal stats, and appear in history. Undo reverses the batch. Shared host actions retain revision checks and live updates.
+- Arcade files unchanged byte-for-byte from v6.12. Local syntax and targeted queue engine/API tests passed, including previous result-priority and shared-session regression tests. Live Render and physical-device UI remain unverified.
+- Deploy by overlaying repository root and redeploying both services.
