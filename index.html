@@ -102,6 +102,13 @@ main{max-width:1440px;padding:24px 32px 64px;margin:auto}h2{font-size:20px;font-
 .personal-match .personal-you{font-size:11px;font-weight:500;line-height:1.15}
 .personal-picker select{box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:var(--control);background:var(--white);color:var(--ink)}
 .personal-stat{min-width:0}.personal-stat strong{font-variant-numeric:tabular-nums}
+/* v4.7: team-specific swap controls, outside the court's winner buttons. */
+.court-swap-row{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;gap:4px;align-items:center;min-width:0}
+.court-swap-row .court-swap-side{display:grid;place-items:center;min-width:0;width:100%;min-height:44px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--white);color:var(--green)}
+.court-swap-side:not(:disabled):hover{background:var(--selected);border-color:#8ba583}
+.court-swap-side svg{width:20px;height:20px;pointer-events:none}
+@media(max-width:600px){.court-swap-row{grid-template-columns:40px minmax(0,1fr) 40px}}
+@media(max-width:350px){.court-swap-row{grid-template-columns:32px minmax(0,1fr) 32px;gap:3px}}
 </style></head><body><header><div class="head"><div class="brand"><img class="logo" src="logo.jpg" alt="Dinkmaxxing logo" width="44" height="44"><div class="brand-copy"><div class="wordmark">Dink<span>maxxing</span></div><div class="brand-byline">Powered by Skibidinks</div></div></div><a class="arcade-link" href="arcade.html" aria-label="Open Dinkmaxxing Arcade" title="Arcade"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12c2 0 3 2 4 7 .5 3-2 4-4 2l-2-2H8l-2 2c-2 2-4.5 1-4-2 1-5 2-7 4-7Z"/><path d="M7 10v4m-2-2h4m7 0h.01m3 0h.01"/></svg><span>Arcade</span></a><details id="session-options" class="session-options" hidden><summary aria-label="Session options" title="Session options"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></summary><div class="session-menu"><div class="session-menu-heading">Session</div><button type="button" onclick="sessionAction('manage')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M20 8v6m-3-3h6"/><circle cx="10" cy="7" r="4"/></svg>Manage players</button><button id="session-undo" type="button" onclick="sessionAction('undo')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-2"/></svg>Undo</button><hr><button class="danger" type="button" onclick="sessionAction('reset')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.5 6.2M3 4v8h8"/></svg>New session</button></div></details></div></header><section id="livebar" class="livebar" aria-label="Shared session"></section><main id="app"><div class="card"><h2>Open Dinkmaxxing in a browser</h2><p>If this message remains visible, JavaScript did not start. Some file previews, including mobile attachment previews, cannot run web apps.</p><p>Use the hosted version, or open the downloaded HTML file in Chrome or Edge on a computer. To host it, upload the standalone HTML file as index.html to a static web host.</p><noscript><p><strong>JavaScript is disabled in this viewer.</strong></p></noscript><p id="startupError" role="alert" class="small danger"></p></div></main><div id="toast" class="toast hidden" role="status"></div>
 <script>window.addEventListener('error',function(){var el=document.getElementById('startupError');if(el)el.textContent='The app could not start in this browser. Try a standard browser or a hosted copy.';});</script><script>
 /* Dinkmaxxing matchmaking engine. No dependencies. */
@@ -267,7 +274,30 @@ function addManualGames(state,id,partners){
  for(const partner of partners)state.matches.push({id:'m'+(++state.seq),status:'manual',teams:[[id,...(partner?[partner]:[])]]});
  state.upNext=null;state.plan=[];
 }
-const api={model,pick,lookAhead,validLineup,readyLineup,group,courtLimit,resultRank,replaceOnBreak,addManualGames};if(typeof module!=='undefined')module.exports=api;else root.Dinkmaxxing=api;
+// Manual lineup corrections are not completed games. Both browser and server use this operation.
+function lineupSignature(state){return JSON.stringify(state.matches.filter(m=>m.status==='active').map(m=>[m.id,m.court,m.teams]));}
+function editPlaying(state,{id,target,matchId,expected,mode}={}){
+ if(!state.started||id===target||!['swap','replace'].includes(mode))throw Error('Choose two different players.');
+ if(expected!==lineupSignature(state))throw Error('Court lineups changed. Open Swap players again.');
+ const active=state.matches.filter(m=>m.status==='active'),from=active.find(m=>m.id===matchId&&m.teams.flat().includes(id)),to=active.find(m=>m.teams.flat().includes(target));
+ const outgoing=state.players.find(p=>p.id===id),incoming=state.players.find(p=>p.id===target);
+ if(!from||!outgoing||!incoming||!isAvailable(incoming))throw Error('Player is no longer eligible.');
+ if(mode==='swap'){
+  if(!to||!isAvailable(outgoing))throw Error('Both players must be active and on court.');
+  if(from===to&&from.teams.some(t=>t.includes(id)&&t.includes(target)))throw Error('These players are already teammates.');
+  if(from===to)from.teams=from.teams.map(t=>t.map(i=>i===id?target:i===target?id:i));
+  else {from.teams=from.teams.map(t=>t.map(i=>i===id?target:i));to.teams=to.teams.map(t=>t.map(i=>i===target?id:i));}
+ }else{
+  if(to)throw Error('Choose a waiting player, or use Swap with court player.');
+  from.teams=from.teams.map(t=>t.map(i=>i===id?target:i));incoming.restStreak=0;
+ }
+ // Rebuild the next reservation from the corrected projected counts and partnerships.
+ state.upNext=null;state.plan=[];
+ const result=lookAhead(state.players,state.matches);state.upNext=result.next||null;state.plan=result.plan||[];state.queueReason=result.error||'';
+ if(state.upNext&&!readyLineup(state.players,state.matches,state.upNext.teams))state.queueReason='Waiting for the locked lineup to finish playing.';
+ state.notice='';return state;
+}
+const api={model,pick,lookAhead,validLineup,readyLineup,group,courtLimit,resultRank,replaceOnBreak,addManualGames,lineupSignature,editPlaying};if(typeof module!=='undefined')module.exports=api;else root.Dinkmaxxing=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 
 
@@ -306,6 +336,23 @@ function openManualGames(id){
  function sync(){const n=Number(count.value);if(!Number.isInteger(n)||n<1||n>100)return;const old=Array.from(rows.querySelectorAll('select'),x=>x.value);rows.innerHTML=Array.from({length:n},(_,i)=>`<div class="field"><label>Game ${i+1} partner</label><select>${options}</select></div>`).join('');Array.from(rows.querySelectorAll('select')).forEach((x,i)=>x.value=old[i]||'');}
  count.oninput=sync;sync();d.querySelector('#manual-cancel').onclick=()=>d.close();d.addEventListener('close',()=>d.remove());
  d.querySelector('#manual-save').onclick=()=>{const n=Number(count.value),partners=Array.from(rows.querySelectorAll('select'),x=>x.value||null);if(!Number.isInteger(n)||n<1||n>100||partners.length!==n){toast('Enter 1–100 games.');return;}d.close();if(live){if(canWrite())command('manualGames',{id,partners});return;}snapshot();try{E.addManualGames(state,id,partners);pendingWinner=null;fill();change();}catch(e){toast(e.message);}};d.showModal();
+}
+
+function openPlayingSwap(matchId,sourceSide){
+ if(!canWrite())return;
+ const match=state.matches.find(m=>m.id===matchId&&m.status==='active');if(!match)return;
+ const expected=E.lineupSignature(state),sessionId=live?.id,revision=live?.revision;
+ const active=state.matches.filter(m=>m.status==='active');
+ const ps=summaries(),waiting=ps.filter(p=>!p.busy&&attendance(p)==='active').sort((a,b)=>a.done-b.done||(b.restStreak||0)-(a.restStreak||0)||a.name.localeCompare(b.name));
+ const d=document.createElement('dialog');d.style.cssText='width:min(92vw,460px);max-height:85dvh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--white);color:var(--ink)';
+ const opt=(id,label)=>`<option value="${esc(id)}">${esc(label)}</option>`;
+ d.innerHTML=`<h2>Swap players · Court ${match.court}</h2><p class="small">Correct the current lineup before confirming a result.</p><div class="field"><label for="swap-source">Player to change</label><select id="swap-source">${match.teams.flatMap((t,i)=>sourceSide===undefined||sourceSide===i?t.map(id=>opt(id,name(id)+' · Team '+(i?'B':'A'))):[]).join('')}</select></div><div class="field"><label for="swap-mode">Action</label><select id="swap-mode"><option value="swap">Swap with court player</option><option value="replace">Add other players</option></select></div><div class="field"><label for="swap-target" id="swap-label">Swap with</label><select id="swap-target"></select></div><p class="small" id="swap-note" aria-live="polite"></p><div style="display:flex;gap:8px;margin-top:14px"><button class="btn primary" id="swap-save">Confirm swap</button><button class="btn secondary" id="swap-cancel">Cancel</button></div>`;
+ document.body.append(d);const source=d.querySelector('#swap-source'),mode=d.querySelector('#swap-mode'),target=d.querySelector('#swap-target'),note=d.querySelector('#swap-note'),save=d.querySelector('#swap-save');
+ function sync(){const id=source.value,replace=mode.value==='replace',old=target.value;const ownSide=match.teams.findIndex(t=>t.includes(id));const choices=replace?waiting.map(p=>opt(p.id,p.name+' · '+p.done+' games')):active.flatMap(m=>m.teams.flatMap((t,i)=>m===match&&i===ownSide?[]:t.filter(x=>x!==id&&attendance(state.players.find(p=>p.id===x))==='active').map(x=>opt(x,name(x)+' · Court '+m.court+' · Team '+(i?'B':'A')))));
+ target.innerHTML=choices.join('')||'<option value="">No eligible players</option>';if(Array.from(target.options).some(o=>o.value===old))target.value=old;d.querySelector('#swap-label').textContent=replace?'Waiting player':'Swap with';save.textContent=replace?'Confirm replacement':'Confirm swap';save.disabled=!target.value;syncNote();}
+ function syncNote(){if(!target.value){note.textContent='No eligible players for this option.';return;}const a=ps.find(p=>p.id===source.value),b=ps.find(p=>p.id===target.value);note.textContent=mode.value==='replace'?`${a.name} leaves the current lineup; ${b.name} takes their place. ${b.done>a.done?'This manual replacement may temporarily widen the game-count difference. ':''}The next lineup will be recalculated.`:'Both players exchange positions. Completed games stay unchanged; the current partnerships are updated.';}
+ source.onchange=mode.onchange=sync;target.onchange=syncNote;d.querySelector('#swap-cancel').onclick=()=>d.close();d.addEventListener('close',()=>d.remove());
+ save.onclick=()=>{if(!canWrite()||live?.id!==sessionId||live?.revision!==revision||E.lineupSignature(state)!==expected){d.close();toast('Session changed. Open Swap players again.');return;}const args={id:source.value,target:target.value,matchId,expected,mode:mode.value};if(!args.target)return;d.close();if(live){command('editPlaying',args);return;}try{const next=copyState(state);E.editPlaying(next,args);state=next;pendingWinner=null;change();}catch(e){toast(e.message);}};sync();d.showModal();
 }
 
 // Only count an actual assignment opportunity; do not count busy or absent players.
@@ -369,7 +416,8 @@ let pendingWinner=null;
 function selectWinner(id,side){const m=state.matches.find(x=>x.id===id&&x.status==='active');if(!m||![0,1].includes(side))return;pendingWinner={id,side};matchHaptic('select');playMatchSound('select');render();}
 function confirmWinner(id,side){if(!pendingWinner||pendingWinner.id!==id||pendingWinner.side!==side)return;pendingWinner=null;recordWinner(id,side);}
 function teamBanner(m,t,side){const label=esc(team(t));const selected=pendingWinner?.id===m.id&&pendingWinner.side===side;return `<button type="button" class="court-side team-choice ${side?'side-b':'side-a'}" onclick="selectWinner('${m.id}',${side})" aria-label="${label} wins" aria-pressed="${selected}">${t.map(id=>`<span class="court-name">${esc(name(id))}</span>`).join('')}${selected?'<span class="court-check" aria-hidden="true">✓</span>':''}</button>`;}
-function courtBoard(m){const selected=pendingWinner?.id===m.id?pendingWinner.side:null;return `<div class="court-board" role="group" aria-label="Court ${m.court} teams">${m.teams.map((t,side)=>teamBanner(m,t,side)).join('')}<span class="court-net" aria-hidden="true"></span></div>${selected!==null&&(!live||live.host)?`<button type="button" class="inline-confirm court-confirm" onclick="confirmWinner('${m.id}',${selected})" aria-label="Confirm winner: ${esc(team(m.teams[selected]))}"><span aria-hidden="true">✓</span> Confirm winner</button>`:''}`;}
+function courtSwapSide(m,side){const letter=side?'B':'A';return `<button type="button" class="court-swap-side" onclick="openPlayingSwap('${m.id}',${side})" aria-label="Swap Team ${letter} players, Court ${m.court}" title="Swap Team ${letter} players" ${canWrite()?'':'disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/></svg></button>`;}
+function courtBoard(m){const selected=pendingWinner?.id===m.id?pendingWinner.side:null,host=!live||live.host;const board=`<div class="court-board" role="group" aria-label="Court ${m.court} teams">${m.teams.map((t,side)=>teamBanner(m,t,side)).join('')}<span class="court-net" aria-hidden="true"></span></div>`;return `${host?`<div class="court-swap-row">${courtSwapSide(m,0)}${board}${courtSwapSide(m,1)}</div>`:board}${selected!==null&&host?`<button type="button" class="inline-confirm court-confirm" onclick="confirmWinner('${m.id}',${selected})" aria-label="Confirm winner: ${esc(team(m.teams[selected]))}"><span aria-hidden="true">✓</span> Confirm winner</button>`:''}`;}
 function recordWinner(id,side){const m=state.matches.find(x=>x.id===id&&x.status==='active');if(!m||![0,1].includes(side))return;matchHaptic('win');playMatchSound('win');snapshot();m.status='done';m.winner=side;m.finished=++state.seq;fill();change();}
 function undo(){if(!state.undo)return;pendingWinner=null;const old=state.undo;state={...fresh(),...old,undo:null,notice:''};fill();change();}
 function reset(){if(!confirm('Start a new session? This clears all matches and partner history. The player list will be kept.'))return;pendingWinner=null;const {courts,seq}=state;const players=state.players.filter(p=>attendance(p)!=='left').map(({id,name})=>({id,name}));state={...fresh(),players,courts,seq};tab='courts';change();}
