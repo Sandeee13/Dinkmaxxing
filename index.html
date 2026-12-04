@@ -337,17 +337,16 @@ function managePage(ps){const addable=roster.filter(n=>!ps.some(p=>p.name.toLowe
 
 function gameOrdinal(n){const tens=n%100;return n+((tens>=11&&tens<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'));}
 function completedGameCount(id){return state.matches.filter(m=>m.status!=='active'&&m.teams.flat().includes(id)).length;}
-function manualGameLabel(first,count=1){return count===1?'Add '+gameOrdinal(first)+' game':'Add '+gameOrdinal(first)+'–'+gameOrdinal(first+count-1)+' games';}
+function manualGameLabel(first){return 'Add '+gameOrdinal(first)+' game';}
 function openManualGames(id){
- if(live&&!canWrite()||document.getElementById('manual-games-dialog'))return;const p=state.players.find(x=>x.id===id);if(!p)return;
+ if(!canWrite()||document.getElementById('manual-games-dialog'))return;const p=state.players.find(x=>x.id===id);if(!p)return;
  const base=completedGameCount(id),first=base+1;
  const d=document.createElement('dialog');d.id='manual-games-dialog';d.setAttribute('aria-labelledby','manual-title');d.style.cssText='width:min(92vw,460px);max-height:85dvh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--white);color:var(--ink)';
- d.innerHTML=`<h2 id="manual-title">${manualGameLabel(first)} · ${esc(p.name)}</h2><p class="small">Choose a partner for each game. Both players receive credit. No wins or losses are added.</p><div class="field"><label for="manual-count">Number of games to add</label><input type="number" min="1" max="100" step="1" value="1" id="manual-count"></div><div id="manual-partners"></div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn primary" id="manual-save">${manualGameLabel(first)}</button><button class="btn secondary" id="manual-cancel">Cancel</button></div>`;
- document.body.append(d);const count=d.querySelector('#manual-count'),rows=d.querySelector('#manual-partners');
  const options='<option value="">Unknown partner</option>'+state.players.filter(x=>x.id!==id).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
- function sync(){const n=Number(count.value),save=d.querySelector('#manual-save');save.disabled=!Number.isInteger(n)||n<1||n>100;if(save.disabled)return;const label=manualGameLabel(first,n);d.querySelector('#manual-title').textContent=label+' · '+p.name;save.textContent=label;const old=Array.from(rows.querySelectorAll('select'),x=>x.value);rows.innerHTML=Array.from({length:n},(_,i)=>`<div class="field"><label for="manual-partner-${i}">${gameOrdinal(first+i)} game partner</label><select id="manual-partner-${i}">${options}</select></div>`).join('');Array.from(rows.querySelectorAll('select')).forEach((x,i)=>x.value=old[i]||'');}
- count.oninput=sync;sync();d.querySelector('#manual-cancel').onclick=()=>d.close();d.addEventListener('close',()=>d.remove());
- d.querySelector('#manual-save').onclick=()=>{if(!canWrite()||completedGameCount(id)!==base){d.close();toast('Game count changed. Open Add game again.');return;}const n=Number(count.value),partners=Array.from(rows.querySelectorAll('select'),x=>x.value||null);if(!Number.isInteger(n)||n<1||n>100||partners.length!==n){toast('Enter 1–100 games.');return;}d.close();if(live){if(canWrite())command('manualGames',{id,partners});return;}snapshot();try{E.addManualGames(state,id,partners);pendingWinner=null;fill();change();}catch(e){toast(e.message);}};d.showModal();
+ d.innerHTML=`<h2 id="manual-title">${manualGameLabel(first)} · ${esc(p.name)}</h2><p class="small">Choose a partner for this game. Both players receive credit. No wins or losses are added.</p><div class="field"><label for="manual-partner">${gameOrdinal(first)} game partner</label><select id="manual-partner">${options}</select></div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn primary" id="manual-save">${manualGameLabel(first)}</button><button class="btn secondary" id="manual-cancel" autofocus>Cancel</button></div>`;
+ document.body.append(d);const partner=d.querySelector('#manual-partner'),save=d.querySelector('#manual-save');
+ d.querySelector('#manual-cancel').onclick=()=>d.close();d.addEventListener('close',()=>d.remove());
+ save.onclick=()=>{if(save.disabled)return;if(!canWrite()||completedGameCount(id)!==base){d.close();toast('Game count changed. Open Add game again.');return;}const partners=[partner.value||null];save.disabled=true;d.close();if(live){if(canWrite())command('manualGames',{id,partners});return;}snapshot();try{E.addManualGames(state,id,partners);pendingWinner=null;fill();change();}catch(e){toast(e.message);}};d.showModal();
 }
 
 function openPlayingSwap(matchId,sourceSide){
