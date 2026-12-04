@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'), E=require('./queue-engine.cjs'),{fresh,mutate,validate}=require('./queue-state.cjs');
+const make=()=>{const s=fresh();s.players=Array.from({length:12},(_,i)=>({id:'p'+(i+1),name:'P'+(i+1)}));s.seq=14;s.started=true;s.matches=[{id:'m13',court:1,teams:[['p1','p2'],['p3','p4']],status:'active',assigned:13},{id:'m14',court:2,teams:[['p5','p6'],['p7','p8']],status:'active',assigned:14}];return s;};
+function action(s,id,target,mode='swap'){return mutate(s,'editPlaying',{id,target,mode,matchId:s.matches.find(m=>m.status==='active'&&m.teams.flat().includes(id)).id,expected:E.lineupSignature(s)});}
+function verify(s){validate(s);const playing=s.matches.filter(m=>m.status==='active').flatMap(m=>m.teams.flat());assert.equal(playing.length,new Set(playing).size);if(s.upNext)assert(E.validLineup(s.players,s.matches,s.upNext.teams));}
+let s=make(),orig=E.model(s.players,s.matches);action(s,'p1','p3');assert.deepEqual(s.matches[0].teams,[['p3','p2'],['p1','p4']]);assert.deepEqual(E.model(s.players,s.matches).counts,orig.counts);verify(s);
+action(s,'p1','p6');assert.deepEqual(s.matches[0].teams,[['p3','p2'],['p6','p4']]);assert.deepEqual(s.matches[1].teams,[['p5','p1'],['p7','p8']]);assert.deepEqual(E.model(s.players,s.matches).counts,orig.counts);verify(s);
+const old=E.lineupSignature(s);action(s,'p6','p9','replace');const m=E.model(s.players,s.matches);assert.equal(m.counts[5],0);assert.equal(m.counts[8],1);assert.equal(m.seen[8][3],1);assert.equal(m.seen[5][3],0);assert.equal(s.matches.length,2);verify(s);
+const saved=structuredClone(s);assert.throws(()=>mutate(s,'editPlaying',{id:'p9',target:'p7',mode:'swap',matchId:'m13',expected:old}),/changed/);assert.deepEqual(s,saved);
+assert.throws(()=>action(s,'p9','p7','replace'),/waiting/);assert.throws(()=>action(s,'p9','p4'),/teammates/);s.players[9].attendance='break';assert.throws(()=>action(s,'p9','p10','replace'),/eligible/);
+s=make();E.addManualGames(s,'p9',['p10']);const manual=structuredClone(s.matches.at(-1));action(s,'p1','p9','replace');assert.deepEqual(s.matches.at(-1),manual);verify(s);console.log('PASS: same-court swap, cross-court swap, waiting replacement, counts, partners, stale updates, validation, preserved manual history');

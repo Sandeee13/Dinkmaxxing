@@ -59,7 +59,7 @@ module.exports=function queueAPI(req,res,url){if(!url.pathname.startsWith('/queu
 // Read-only WebSocket stream. Mutations stay on the existing authenticated,
 // revision-checked HTTP endpoint; no credentials are sent in URLs or snapshots.
 function push(ws,encoded){if(ws.readyState!==1)return false;if(ws.bufferedAmount>512*1024){ws.terminate();return false;}try{ws.send(encoded);return true;}catch{ws.terminate();return false;}}
-function publish(r){const group=subscribers.get(r.id);if(!group?.size)return;const spectator=JSON.stringify({type:'snapshot',...view(r,false)}),host=JSON.stringify({type:'snapshot',...view(r,true)});for(const ws of group)push(ws,ws.queueHost?host:spectator);}
+function publish(r){const group=subscribers.get(r.id);if(!group?.size)return;let spectator,host;for(const ws of group){if(ws.readyState!==1)continue;push(ws,ws.queueHost?(host??=JSON.stringify({type:'snapshot',...view(r,true)})):(spectator??=JSON.stringify({type:'snapshot',...view(r,false)})));}}
 module.exports.attachSocket=function attachSocket(){
  const {WebSocketServer}=require('ws');const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
  wss.on('connection',(ws,req)=>{
