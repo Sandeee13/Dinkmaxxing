@@ -102,12 +102,12 @@ main{max-width:560px}
  body:not(.launch) .num{font-size:24px}
  body:not(.launch) .teamname{font-size:11px}
  body:not(.launch) .serve{font-size:9px}
- body:not(.launch) .status{position:fixed;z-index:5;left:12px;right:12px;bottom:calc(148px + env(safe-area-inset-bottom));height:24px;padding:2px 8px;border-radius:8px;background:rgba(10,25,33,.68);backdrop-filter:blur(6px);font-size:11px;text-shadow:0 1px 3px #000}
- body:not(.launch) .controls{position:fixed;z-index:5;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom));width:100%;max-width:490px;margin:auto;padding:8px 12px 10px;grid-template-columns: minmax(94px, .82fr) 1.18fr;gap:12px;background:linear-gradient(180deg,rgba(7,19,27,.08),rgba(7,19,27,.76));backdrop-filter:blur(5px)}
- body:not(.launch) .stick{width:clamp(88px,25vw,112px);height:clamp(88px,25vw,112px)}
- body:not(.launch) .shots{grid-template-columns:repeat(2,minmax(0,76px));justify-content:end;gap:7px 10px}
- body:not(.launch) .shot{width:76px;height:76px;min-height:76px}
- body:not(.launch) .shot .name{font-size:12px}
+ body:not(.launch) .status{position:fixed;z-index:5;left:12px;right:12px;bottom:calc(126px + env(safe-area-inset-bottom));height:20px;padding:2px 8px;border-radius:8px;background:rgba(10,25,33,.68);backdrop-filter:blur(6px);font-size:11px;text-shadow:0 1px 3px #000}
+ body:not(.launch) .controls{position:fixed;z-index:5;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom));width:100%;max-width:490px;margin:auto;padding:5px 10px 6px;grid-template-columns: minmax(84px, .82fr) 1.18fr;gap:9px;background:linear-gradient(180deg,rgba(7,19,27,.08),rgba(7,19,27,.76));backdrop-filter:blur(5px)}
+ body:not(.launch) .stick{width:clamp(78px,22vw,96px);height:clamp(78px,22vw,96px)}
+ body:not(.launch) .shots{grid-template-columns:repeat(2,minmax(0,64px));justify-content:end;gap:5px 8px}
+ body:not(.launch) .shot{width:64px;height:64px;min-height:64px}
+ body:not(.launch) .shot .name{font-size:11px}
  body:not(.launch) .meterlabel,body:not(.launch) #timing{display:none}
 }
 @media(min-width:750px){body:not(.launch) .score{position:absolute;z-index:4;top:12px;left:12px;right:12px;max-width:500px;margin:auto;background:rgba(13,29,39,.78);backdrop-filter:blur(8px)}}
@@ -848,7 +848,7 @@ function init3D(){
   renderer3d=new THREE.WebGLRenderer({canvas:canvas3d,antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer3d.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer3d.setSize(canvas.clientWidth||360,canvas.clientHeight||460,false);renderer3d.shadowMap.enabled=true;renderer3d.shadowMap.type=THREE.PCFSoftShadowMap;renderer3d.outputColorSpace=THREE.SRGBColorSpace;renderer3d.toneMapping=THREE.NoToneMapping;
   scene3d=new THREE.Scene();scene3d.background=new THREE.Color('#2f7457');
-  camera3d=new THREE.PerspectiveCamera(36.6,360/460,1,300);camera3d.position.set(0,36.9,28.9);camera3d.lookAt(0,0,-3.4);
+  camera3d=new THREE.PerspectiveCamera(50,360/460,1,400);camera3d.position.set(0,43,37);camera3d.lookAt(0,0,-2);
   scene3d.add(new THREE.HemisphereLight(0xffffff,0xbfe0c8,1.5));const key=new THREE.DirectionalLight(0xffffff,1.9);key.position.set(-24,24,-12);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0005;key.shadow.normalBias=.05;key.shadow.camera.left=-32;key.shadow.camera.right=32;key.shadow.camera.top=32;key.shadow.camera.bottom=-32;scene3d.add(key);
   // Stylised palette: green surround, blue court, pale-blue kitchen, white lines.
   const flat=(w,d,color,y)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),makeMat(color,.92));m.rotation.x=-Math.PI/2;m.position.y=y;m.receiveShadow=true;scene3d.add(m);};
@@ -862,7 +862,7 @@ function init3D(){
   const netMesh=new THREE.Mesh(new THREE.PlaneGeometry(22.6,2.9),new THREE.MeshBasicMaterial({map:netTex,transparent:true,side:THREE.DoubleSide,depthWrite:false}));netMesh.position.set(0,1.5,0);scene3d.add(netMesh);
   const postMat=makeMat('#1d2630',.5);for(const x of [-11.3,11.3]){const post=new THREE.Mesh(new THREE.CylinderGeometry(.22,.26,3.2,12),postMat);post.position.set(x,1.6,0);post.castShadow=true;scene3d.add(post);}
   const tape=new THREE.Mesh(new THREE.BoxGeometry(22.6,.3,.3),makeMat('#fbfdfe',.6));tape.position.set(0,2.95,0);tape.castShadow=true;scene3d.add(tape);
-  const wall=new THREE.Mesh(new THREE.PlaneGeometry(240,40),makeMat('#3b8a69',.95));wall.position.set(0,18,-16);scene3d.add(wall);
+  const wall=new THREE.Mesh(new THREE.PlaneGeometry(240,30),makeMat('#3b8a69',.95));wall.position.set(0,14,-30);scene3d.add(wall);
   ball3d=new THREE.Group();const ballMesh=new THREE.Mesh(new THREE.SphereGeometry(.42,24,18),(()=>{const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.fillStyle='#f4e43a';x.fillRect(0,0,128,64);x.fillStyle='#9c8c12';for(let i=0;i<46;i++){x.beginPath();x.arc(Math.random()*128,6+Math.random()*52,2.3,0,7);x.fill();}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshStandardMaterial({map:t,roughness:.5,emissive:'#6b5d00',emissiveIntensity:.2});})());ballMesh.castShadow=true;ball3d.add(ballMesh);trail3d=new THREE.Mesh(new THREE.ConeGeometry(1,1,10,1,true),new THREE.MeshBasicMaterial({color:'#ffd92e',transparent:true,opacity:.85}));trail3d.visible=false;scene3d.add(trail3d);scene3d.add(ball3d);
   // Bounce rings are placed on the court plane and updated from the authoritative prediction.
   for(let i=0;i<2;i++){const ring=new THREE.Mesh(new THREE.RingGeometry(.6,.85,40),new THREE.MeshBasicMaterial({color:i?'#ff6a4d':'#ffe433',side:THREE.DoubleSide,transparent:true,opacity:.95}));ring.rotation.x=-Math.PI/2;ring.position.y=.055;scene3d.add(ring);marker3d.push(ring);}
@@ -1017,9 +1017,9 @@ function updateAthlete(p){
  g.position.y=Math.max(0,split*.11+walk*Math.abs(Math.sin(gait*2))*.025);
 }
 function updateTrail(on){if(!trail3d)return;const h=trailHist;if(!on){h.length=0;trail3d.visible=false;return;}h.push(ball3d.position.clone());if(h.length>5)h.shift();const d=h[0].clone().sub(ball3d.position),L=Math.min(d.length(),4.5);if(L<.8){trail3d.visible=false;return;}d.setLength(L);trail3d.visible=true;trail3d.position.copy(ball3d.position).addScaledVector(d,.5);trail3d.scale.set(.2,L,.2);trail3d.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());}
-function render3D(){if(!renderer3d||!scene3d||canvas3d.hidden)return;const w=canvas.clientWidth||360,h=canvas.clientHeight||460,key=w+'x'+h;if(key!==last3dResize){renderer3d.setSize(w,h,false);camera3d.aspect=w/h;camera3d.updateProjectionMatrix();last3dResize=key;}
+function render3D(){if(!renderer3d||!scene3d||canvas3d.hidden)return;const w=canvas3d.clientWidth||canvas.clientWidth||360,h=canvas3d.clientHeight||canvas.clientHeight||460,key=w+'x'+h;if(key!==last3dResize){renderer3d.setSize(w,h,false);camera3d.aspect=w/h;camera3d.updateProjectionMatrix();last3dResize=key;}
  // Keep a fixed over-the-shoulder composition, with small follow-camera easing.
- const targetX=players[0]?.x||0;camera3d.position.x+=(targetX*.08-camera3d.position.x)*.05;camera3d.position.y=36.9;camera3d.position.z=28.9;camera3d.lookAt(camera3d.position.x,0,-3.4);
+ camera3d.position.set(0,43,37);camera3d.lookAt(0,0,-2);
  for(const p of active)updateAthlete(p);for(const [id,a] of actors3d)if(!active.some(p=>p.id===id)){scene3d.remove(a.group);actors3d.delete(id);}
  const b=displayBall();if(b&&(phase==='rally'||phase==='point'||phase==='over')){ball3d.visible=true;ball3d.position.set(b.x,Math.max(.42,b.z+.42),z3(b.y));ball3d.rotation.x+=.09;ball3d.rotation.z+=.13;}else if(phase==='serve'&&players[serverId]){const sp=players[serverId];ball3d.visible=true;const ha=actors3d.get(sp.id);if(ha){tmpV=tmpV||new THREE.Vector3();ha.hands[1].getWorldPosition(tmpV);ball3d.position.set(tmpV.x,tmpV.y+.55,tmpV.z);}else ball3d.position.set(sp.x+1.5,3.8,z3(sp.y));}else ball3d.visible=false;
  updateTrail(ball3d.visible&&phase==='rally');
