@@ -2,15 +2,15 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#0f2319"><title>Dinkmaxxing Arcade v7.1</title>
 <style>
 :root{color-scheme:dark;--bg:#0f2319;--panel:#183024;--line:#3b5845;--text:#eff3e9;--muted:#a9bbaa;--accent:#d3f18f}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overscroll-behavior:none}main{max-width:560px;margin:auto;padding:10px 12px max(12px,env(safe-area-inset-bottom))}header{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}h1{font-size:17px;line-height:1.1;margin:0;font-weight:750;letter-spacing:-.4px}small,.sub{color:var(--muted);font-size:11px}button,select{font:inherit;color:inherit;background:#233e2d;border:1px solid var(--line);border-radius:9px;min-height:42px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button:active{background:#426047}button.primary{background:var(--accent);color:#18291a;border-color:var(--accent);font-weight:750}button[disabled]{opacity:.42;cursor:default}#pause{padding:0 13px;min-height:36px}#queueNav{padding:0 8px;min-height:36px;font-size:11px}
-.score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;background:rgba(13,29,39,.82);border:1px solid rgba(235,248,255,.28);border-radius:10px;padding:7px 11px;margin-bottom:6px;box-shadow:0 4px 16px rgba(0,0,0,.28);backdrop-filter:blur(8px)}.team{display:flex;gap:8px;align-items:center}.team.right{justify-content:flex-end;text-align:right}.num{font-size:25px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1}.teamname{font-size:12px;font-weight:650}.serve{color:var(--accent);font-size:10px;min-height:14px}.scoremid{text-align:center;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
+.score{position:absolute!important;width:1px;height:1px;padding:0!important;margin:0!important;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0!important;box-shadow:none!important}.team{display:flex;gap:8px;align-items:center}.team.right{justify-content:flex-end;text-align:right}.num{font-size:25px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1}.teamname{font-size:12px;font-weight:650}.serve{color:var(--accent);font-size:10px;min-height:14px}.scoremid{text-align:center;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
 .score .team:not(.right) .teamname,.score #s0{color:#a1f5a5}.score .right .teamname,.score #s1{color:#ff9696}
 .courtwrap{position:relative;isolation:isolate;width:100%;max-width:520px;margin:auto;background:#173368;border:1px solid #4d85d1;border-radius:16px;overflow:hidden}canvas{display:block;width:100%;height:auto;aspect-ratio:360/480;touch-action:none;-webkit-user-select:none;user-select:none}#court{position:relative;z-index:0}#court3d{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;display:block}#court3d[hidden]{display:none}
 #overlay{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;background:#10231ce8;padding:14px 20px;z-index:4;overflow:auto}#overlay[hidden],#startup[hidden]{display:none}.menu{width:100%;max-width:265px;margin:auto;display:grid;gap:6px}.menu h2{margin:0;font-size:21px;letter-spacing:-.6px}.menu p{margin:0;color:var(--muted);font-size:11px}.menu label{display:grid;gap:2px;font-size:10px;color:var(--muted)}.menu label[hidden]{display:none}.menu select,.menu button{width:100%;min-height:34px;padding:4px 8px;color:var(--text)}.menu button.primary{color:#18291a}.menu small{font-size:10px}
 .menu .assistSetting{display:flex;align-items:center;gap:6px;min-height:22px;color:var(--text);font-size:11px}.assistSetting input{margin:0}input[type=checkbox]{accent-color:#a7cf72;width:16px;height:16px}
 .status{height:28px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:650;color:var(--accent);font-size:11px}
 .controls{display:grid;grid-template-columns:minmax(108px,1fr) auto;gap:14px;max-width:460px;margin:auto;align-items:center;touch-action:none;-webkit-touch-callout:none}.moveControls{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
-.stick{width:clamp(108px,31vw,120px);height:clamp(108px,31vw,120px);border:1px solid #63816a;background:#203b2b;border-radius:50%;position:relative;touch-action:none;user-select:none;justify-self:center}.stick:before,.stick:after{content:'';position:absolute;background:#4b6550;opacity:.45}.stick:before{width:1px;height:64%;left:50%;top:18%}.stick:after{height:1px;width:64%;top:50%;left:18%}.knob{width:42px;height:42px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#bbd0a9;border:2px solid #e3eddb;pointer-events:none;will-change:transform}
-.shots{--pad-size:clamp(68px,20vw,80px);display:grid;grid-template-columns:repeat(2,minmax(0,var(--pad-size)));justify-content:end;gap:12px 16px}.shot{touch-action:none;user-select:none;position:relative;overflow:hidden;font-weight:650;width:var(--pad-size);height:var(--pad-size);min-height:var(--pad-size);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:11px;background:radial-gradient(circle at 50% 40%,#345743 0%,#274333 58%,#1d3125 100%);border:1px solid #62846b;box-shadow:inset 0 3px 8px #ffffff10,inset 0 -8px 12px #10211866,0 2px 8px #0d1712aa;--aimx:0px;--aimy:0px;--aim-length:0px;--aim-angle:0rad;--charge:0%}
+.stick{width:clamp(116px,32vw,132px);height:clamp(116px,32vw,132px);border:1px solid #63816a;background:#203b2b;border-radius:50%;position:relative;touch-action:none;user-select:none;justify-self:center}.stick:before,.stick:after{content:'';position:absolute;background:#4b6550;opacity:.45}.stick:before{width:1px;height:64%;left:50%;top:18%}.stick:after{height:1px;width:64%;top:50%;left:18%}.knob{width:42px;height:42px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#bbd0a9;border:2px solid #e3eddb;pointer-events:none;will-change:transform}
+.shots{--pad-size:clamp(76px,21vw,88px);display:grid;grid-template-columns:repeat(2,minmax(0,var(--pad-size)));justify-content:end;gap:14px 18px}.shot{touch-action:none;user-select:none;position:relative;overflow:hidden;font-weight:650;width:var(--pad-size);height:var(--pad-size);min-height:var(--pad-size);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:11px;background:radial-gradient(circle at 50% 40%,#345743 0%,#274333 58%,#1d3125 100%);border:1px solid #62846b;box-shadow:inset 0 3px 8px #ffffff10,inset 0 -8px 12px #10211866,0 2px 8px #0d1712aa;--aimx:0px;--aimy:0px;--aim-length:0px;--aim-angle:0rad;--charge:0%}
 .shot .name{position:relative;z-index:4;display:block;font-size:clamp(10px,3.1vw,13px);max-width:90%;text-align:center;line-height:1;font-weight:800;letter-spacing:.1px;pointer-events:none}
 .shot .joyhint{position:absolute;left:50%;top:54%;width:35px;height:35px;transform:translate(-50%,-50%);pointer-events:none;z-index:1;opacity:.98}.shot .joyhint:before,.shot .joyhint:after{content:'';position:absolute;left:50%;top:50%;background:#e7f7d726;transform:translate(-50%,-50%)}.shot .joyhint:before{width:1px;height:23px}.shot .joyhint:after{width:23px;height:1px}.shot .joyring,.shot .joynub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%}.shot .joyring{width:29px;height:29px;border:2px solid #e8f2d84d;box-shadow:inset 0 0 0 1px #00000033}.shot .joynub{width:11px;height:11px;background:#d8e7c4;border:2px solid #f4f9ec;box-shadow:0 1px 4px #101c14aa}
 .shot .drag-base,.shot .drag-dot,.shot .drag-line{position:absolute;left:50%;top:50%;pointer-events:none;opacity:0;transition:none}.shot .drag-base{width:8px;height:8px;border-radius:50%;background:#eff8e1;transform:translate(-50%,-50%);z-index:2}.shot .drag-line{width:var(--aim-length);height:4px;transform-origin:0 50%;transform:translateY(-50%) rotate(var(--aim-angle));border-radius:999px;background:linear-gradient(90deg,#edfdc3,#c3eb74);box-shadow:0 0 0 1px #182b1c,0 0 10px #d1ff6650;z-index:2}.shot .drag-dot{width:18px;height:18px;border-radius:50%;background:#eaff98;border:2px solid #fff;box-shadow:0 0 0 2px #152b1d,0 0 12px #cfff5d88;z-index:3;transform:translate(calc(-50% + var(--aimx)),calc(-50% + var(--aimy)))}
@@ -22,24 +22,26 @@
 .shot.tactical{border-color:#d3f18f;box-shadow:0 0 0 2px #d3f18f,0 0 13px #c8f98c90;background:#48683a;color:#f5ffdf}.shot.tacticalPulse:not(.held){animation:tacticalFlash .62s ease-out 1}@keyframes tacticalFlash{0%{box-shadow:0 0 0 2px #eaffb0,0 0 18px #d3f18f}50%{box-shadow:0 0 0 4px #f0ffb4,0 0 20px #dcff9f}100%{box-shadow:0 0 0 2px #d3f18f,0 0 13px #c8f98c90}}
 .meterlabel{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#dcf5db;margin:5px 0 2px;font-variant-numeric:tabular-nums}.meterlabel strong{font-size:12px;color:#f0ff83}#timing{height:9px;background:#263e2f;border:1px solid #8ba890;position:relative;border-radius:3px;width:100%;overflow:hidden}#timing>i{display:block;background:#eaff48;height:100%;width:0}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #focusVignette{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 38%,rgba(8,19,36,.12) 64%,rgba(5,14,29,.32) 82%,rgba(3,9,21,.62) 100%);opacity:0;z-index:2;will-change:opacity}#focusPulse{position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:2;opacity:0;background:radial-gradient(ellipse at 50% 49%,transparent 28%,rgba(8,16,35,.10) 48%,rgba(4,9,24,.44) 74%,rgba(2,5,13,.88) 100%);box-shadow:inset 0 0 24px 5px #0b1834aa;will-change:opacity}
-#toast{position:absolute;pointer-events:none;top:9px;left:8px;right:8px;display:flex;justify-content:center;align-items:flex-start;z-index:3;opacity:0;transform:translateY(-4px);transition:opacity .15s ease,transform .15s ease;letter-spacing:.25px;font-size:13px}#toast.visible{transform:translateY(0)}#toast .fault-card{max-width:100%;background:#301f1b;border:1px solid #f3a68c;border-radius:8px;padding:7px 13px;color:#ffe9dd;box-shadow:0 3px 10px #10201866}#toast .fault-card.ok{background:#173a25ef;border-color:#a9df75;color:#e8ffc9}#toast .fault-title{display:block;font-weight:800;font-size:14px;line-height:1.15;text-transform:uppercase}#toast .fault-detail{display:block;font-size:10px;color:#f1d1c3;font-weight:600;margin-top:3px}#toast .ok .fault-detail{color:#d7e9c6}
+#toast{position:absolute;pointer-events:none;top:64px;left:8px;right:8px;display:flex;justify-content:center;align-items:flex-start;z-index:3;opacity:0;transform:translateY(-4px);transition:opacity .15s ease,transform .15s ease;letter-spacing:.25px;font-size:13px}#toast.visible{transform:translateY(0)}#toast .fault-card{max-width:100%;background:#301f1b;border:1px solid #f3a68c;border-radius:8px;padding:7px 13px;color:#ffe9dd;box-shadow:0 3px 10px #10201866}#toast .fault-card.ok{background:#173a25ef;border-color:#a9df75;color:#e8ffc9}#toast .fault-title{display:block;font-weight:800;font-size:14px;line-height:1.15;text-transform:uppercase}#toast .fault-detail{display:block;font-size:10px;color:#f1d1c3;font-weight:600;margin-top:3px}#toast .ok .fault-detail{color:#d7e9c6}
 body.launch main{padding:0;max-width:none}body.launch header,body.launch .score,body.launch .status,body.launch .controls{display:none}body.launch .courtwrap{max-width:none;width:100%;height:100vh;height:100dvh;background:var(--bg);border:0;border-radius:0}body.launch canvas{visibility:hidden}body.launch #overlay{background:var(--bg);align-items:center;justify-content:center;padding:24px}body.launch .menu{max-width:260px;gap:24px;text-align:center}body.launch #menuTitle{font-size:36px;letter-spacing:-1.4px;font-weight:750}body.launch #menuText,body.launch .menu label,body.launch #resume{display:none}body.launch #start{min-height:52px;font-size:16px}
 html,body{touch-action:pan-x pan-y;overscroll-behavior:none}button,select,input,a,#netLobby{touch-action:pan-x pan-y}#netLobby input{font-size:16px!important}
 body.match-ended .menu label{display:none}body.match-ended #menuText{display:block}body.match-ended #arcadeMenu{display:block}body.launch #queueMenu{min-height:42px}body.launch #arcadeMenu[hidden]{display:none}
 @media(max-width:749px){
  body:not(.launch){height:100dvh;overflow:hidden}
  body:not(.launch) main{position:relative;width:100vw;max-width:none;height:100dvh;margin:0;padding:0;overflow:hidden}
- body:not(.launch) header{display:none}
+ body:not(.launch) header{display:flex;position:fixed;z-index:8;top:max(9px,env(safe-area-inset-top));left:10px;right:10px;margin:0;justify-content:flex-end;gap:8px;pointer-events:none}
+ body:not(.launch) header>div{display:none}
+ body:not(.launch) header button{pointer-events:auto;min-height:44px;padding:0 15px;font-size:13px;font-weight:750;background:rgba(13,29,39,.88);border-color:rgba(235,248,255,.34);box-shadow:0 3px 12px rgba(0,0,0,.25);backdrop-filter:blur(8px)}
  body:not(.launch) .courtwrap{position:absolute;inset:0;width:100vw;height:100dvh;max-width:none;margin:0;border:0;border-radius:0;overflow:hidden}
- body:not(.launch) #court,body:not(.launch) #court3d{width:100%;height:100%;aspect-ratio:auto}
+ body:not(.launch) #court,body:not(.launch) #court3d{width:100%;height:100%;aspect-ratio:auto;transform:translateY(-12px)}
  body:not(.launch) .score{position:absolute;z-index:4;top:max(9px,env(safe-area-inset-top));left:10px;right:10px;width:auto;margin:0;padding:7px 11px}
  body:not(.launch) .num{font-size:24px}body:not(.launch) .teamname{font-size:11px}body:not(.launch) .serve{font-size:9px}
- body:not(.launch) .status{position:fixed;z-index:5;left:12px;right:12px;bottom:calc(126px + env(safe-area-inset-bottom));height:20px;padding:2px 8px;border-radius:8px;background:rgba(10,25,33,.72);backdrop-filter:blur(6px);font-size:11px;text-shadow:0 1px 3px #000}
- body:not(.launch) .controls{position:fixed;z-index:5;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom));width:100%;max-width:490px;margin:auto;padding:5px 10px 6px;grid-template-columns:minmax(84px,.82fr) 1.18fr;gap:9px;background:linear-gradient(180deg,rgba(7,19,27,.08),rgba(7,19,27,.78));backdrop-filter:blur(5px);border-radius:16px}
- body:not(.launch) .stick{width:clamp(78px,22vw,96px);height:clamp(78px,22vw,96px)}
- body:not(.launch) .shots{grid-template-columns:repeat(2,minmax(0,64px));justify-content:end;gap:5px 8px}
- body:not(.launch) .shot{width:64px;height:64px;min-height:64px}
- body:not(.launch) .shot .name{font-size:11px}
+ body:not(.launch) .status{position:fixed;z-index:5;left:12px;right:12px;bottom:calc(202px + env(safe-area-inset-bottom));height:24px;padding:3px 10px;border-radius:8px;background:rgba(10,25,33,.78);backdrop-filter:blur(6px);font-size:12px;text-shadow:0 1px 3px #000}
+ body:not(.launch) .controls{position:fixed;z-index:5;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom));width:100%;max-width:530px;margin:auto;padding:9px 12px 12px;grid-template-columns:minmax(100px,.86fr) 1.14fr;gap:12px;background:linear-gradient(180deg,rgba(7,19,27,.12),rgba(7,19,27,.84));backdrop-filter:blur(7px);border-radius:18px}
+ body:not(.launch) .stick{width:clamp(100px,26vw,116px);height:clamp(100px,26vw,116px)}
+ body:not(.launch) .shots{grid-template-columns:repeat(2,82px);justify-content:end;gap:8px 12px}
+ body:not(.launch) .shot{width:82px;height:82px;min-height:82px}
+ body:not(.launch) .shot .name{font-size:12px}
  body:not(.launch) .meterlabel,body:not(.launch) #timing{display:none}
 }
 @media(min-width:750px){body:not(.launch) .score{position:absolute;z-index:4;top:12px;left:12px;right:12px;max-width:500px;margin:auto}}
@@ -47,7 +49,7 @@ body.match-ended .menu label{display:none}body.match-ended #menuText{display:blo
 </style></head><body class="launch"><main>
 <header><div><h1>Dinkmaxxing <span style="color:var(--accent)">Arcade</span></h1></div><button id="queueNav" aria-label="Return to queue">Queue</button><button id="pause" aria-label="Pause or open game menu">Pause</button></header>
 
-<div class="courtwrap"><section class="score" aria-label="Score"><div class="team"><div id="s0" class="num">0</div><div><div class="teamname">You</div><div id="v0" class="serve">Serving</div></div></div><div class="scoremid"><div id="call">0–0–2</div><small class="sr" id="format">Doubles · 11</small></div><div class="team right"><div><div class="teamname">Rivals</div><div id="v1" class="serve"></div></div><div id="s1" class="num">0</div></div></section><canvas id="court" width="720" height="960" aria-label="Perspective pickleball court. Tap a location on the opponent's side to aim."></canvas><canvas id="court3d" aria-hidden="true"></canvas><div id="focusVignette" aria-hidden="true"></div><div id="focusPulse" aria-hidden="true"></div><div id="toast" role="status" aria-live="polite"></div><div id="overlay"><div class="menu"><div><h2 id="menuTitle">Skibidinks</h2><p id="menuText">Hold and drag a shot to aim. Release to swing. Choose a match or practice drill.</p></div><label>Match type<select id="mode"><option value="doubles">Doubles</option><option value="singles">Singles</option><option value="practice">Practice · ball machine</option></select></label><label>Opponent<select id="difficulty"><option value="0">Rookie · forgiving</option><option value="1" selected>Club · balanced</option><option value="2">Pro · aggressive</option></select></label><label>Playing style<select id="style"><option value="balanced">All-rounder</option><option value="banger">Banger · drives</option><option value="dinker">Dinker · soft shots</option><option value="lobber">Lobber · deep shots</option><option value="wall">Wall · defense</option></select></label><label id="drillRow" hidden>Practice drill<select id="drill"><option value="mixed">Mixed feeds</option><option value="dink">Kitchen dinks</option><option value="drive">Baseline drives</option><option value="drop">Third-shot drops</option><option value="lob">Lobs</option><option value="serve">Serves</option></select></label><label>Rally speed<select id="pace"><option value="0.48">Relaxed</option><option value="0.6" selected>Normal</option><option value="0.8">Fast</option></select></label><label class="assistSetting"><input type="checkbox" id="music" checked> Background music</label><label class="assistSetting"><input type="checkbox" id="courtAudio" checked> Footwork sounds</label><label class="assistSetting" id="hapticsRow"><input type="checkbox" id="haptics" checked> Haptic feedback</label><button class="primary" id="start" disabled>Start match</button><p id="startup" role="status" style="color:#d3f18f">Game not loaded. If this stays visible, open the hosted page in Safari or Chrome instead of a file preview.</p><button id="resume" hidden>Resume match</button><button id="arcadeMenu" hidden>Return to menu</button><button id="queueMenu">Return to queue</button></div></div></div>
+<div class="courtwrap"><section class="score" aria-label="Score"><div class="team"><div id="s0" class="num">0</div><div><div class="teamname">You</div><div id="v0" class="serve">Serving</div></div></div><div class="scoremid"><div id="call">0–0–2</div><small class="sr" id="format">Doubles · 11</small></div><div class="team right"><div><div class="teamname">Rivals</div><div id="v1" class="serve"></div></div><div id="s1" class="num">0</div></div></section><canvas id="court" width="720" height="960" aria-label="Perspective pickleball court. Tap a location on the opponent's side to aim."></canvas><canvas id="court3d" aria-hidden="true"></canvas><div id="focusVignette" aria-hidden="true"></div><div id="focusPulse" aria-hidden="true"></div><div id="toast" role="status" aria-live="polite"></div><div id="overlay"><div class="menu"><div><h2 id="menuTitle">Skibidinks</h2><p id="menuText">Hold and drag a shot to aim. Release to swing. Choose a match or practice drill.</p></div><label>Match type<select id="mode"><option value="doubles">Doubles</option><option value="singles">Singles</option><option value="practice">Practice · ball machine</option></select></label><label>Opponent<select id="difficulty"><option value="0">Rookie · forgiving</option><option value="1" selected>Club · balanced</option><option value="2">Pro · aggressive</option></select></label><label>Playing style<select id="style"><option value="balanced">All-rounder</option><option value="banger">Banger · drives</option><option value="dinker">Dinker · soft shots</option><option value="lobber">Lobber · deep shots</option><option value="wall">Wall · defense</option></select></label><label id="drillRow" hidden>Practice drill<select id="drill"><option value="mixed">Mixed feeds</option><option value="dink">Kitchen dinks</option><option value="drive">Baseline drives</option><option value="drop">Third-shot drops</option><option value="lob">Lobs</option><option value="serve">Serves</option></select></label><label>Rally speed<select id="pace"><option value="0.58">Relaxed</option><option value="0.72" selected>Normal</option><option value="0.9">Fast</option></select></label><label class="assistSetting"><input type="checkbox" id="music" checked> Background music</label><label class="assistSetting"><input type="checkbox" id="courtAudio" checked> Footwork sounds</label><label class="assistSetting" id="hapticsRow"><input type="checkbox" id="haptics" checked> Haptic feedback</label><button class="primary" id="start" disabled>Start match</button><p id="startup" role="status" style="color:#d3f18f">Game not loaded. If this stays visible, open the hosted page in Safari or Chrome instead of a file preview.</p><button id="resume" hidden>Resume match</button><button id="arcadeMenu" hidden>Return to menu</button><button id="queueMenu">Return to queue</button></div></div></div>
 <div class="status" id="status" aria-live="polite">Choose a match to begin</div><div class="controls"><div class="moveControls"><div class="stick" id="stick" role="application" aria-label="Movement joystick"><div class="knob" id="knob"></div></div></div><div><div class="shots"><button class="shot" data-shot="dink" aria-label="Dink. Drag like a joystick to aim."><span class="name">Dink</span><span class="joyhint" aria-hidden="true"><b class="joyring"></b><b class="joynub"></b></span><i class="drag-base" aria-hidden="true"></i><i class="drag-line" aria-hidden="true"></i><i class="drag-dot" aria-hidden="true"></i></button><button class="shot" data-shot="drive" aria-label="Drive. Drag like a joystick to aim."><span class="name">Drive</span><span class="joyhint" aria-hidden="true"><b class="joyring"></b><b class="joynub"></b></span><i class="drag-base" aria-hidden="true"></i><i class="drag-line" aria-hidden="true"></i><i class="drag-dot" aria-hidden="true"></i></button><button class="shot" data-shot="drop" aria-label="Drop. Drag like a joystick to aim."><span class="name">Drop</span><span class="joyhint" aria-hidden="true"><b class="joyring"></b><b class="joynub"></b></span><i class="drag-base" aria-hidden="true"></i><i class="drag-line" aria-hidden="true"></i><i class="drag-dot" aria-hidden="true"></i></button><button class="shot" data-shot="lob" aria-label="Lob. Drag like a joystick to aim."><span class="name">Lob</span><span class="joyhint" aria-hidden="true"><b class="joyring"></b><b class="joynub"></b></span><i class="drag-base" aria-hidden="true"></i><i class="drag-line" aria-hidden="true"></i><i class="drag-dot" aria-hidden="true"></i></button></div><div class="meterlabel sr"><span id="meterLabel">Contact</span><strong id="meterValue">—</strong></div><div id="timing" class="sr" aria-hidden="true"><i></i></div></div></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
@@ -55,7 +57,7 @@ body.match-ended .menu label{display:none}body.match-ended #menuText{display:blo
 'use strict';
 window.addEventListener('error',function(e){var el=document.getElementById('status');if(el)el.textContent='Game error: '+(e.message||'Unknown error');});
 const $=id=>document.getElementById(id), canvas=$('court'), ctx=canvas.getContext('2d',{alpha:false});
-const W=360,H=480, SX=13.4,SY=9.1,CX=180,CY=240, X=10,Y=22,K=7,NET=3, G=32.174;let PACE=.6;
+const W=360,H=480, SX=13.4,SY=9.1,CX=180,CY=240, X=10,Y=22,K=7,NET=3, G=32.174;let PACE=.72;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rand=(a,b)=>a+Math.random()*(b-a), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y), side=y=>y>=0?0:1, sign=t=>t===0?1:-1, px=(x,y=0)=>CX+x*CAM_X*depthScale(y),py=y=>CAM_Y+y*CAM_DEPTH*depthScale(y);
 const CAM_X=12.4,CAM_Y=212,CAM_DEPTH=5.35,CAM_PERSPECTIVE=.0165,CAM_HEIGHT=12.2, CAMERA_DEFAULT_ZOOM=.96, BALL_SCALE=1.45;
 const kinds=['dink','drive','drop','lob'],shotButtons=Array.from(document.querySelectorAll('.shot'));
@@ -143,7 +145,7 @@ function pointDetail(winner,msg){const result=msg.split(' · ').slice(1).join(' 
 function rightLane(team){return sign(team);}
 function teamPlayers(t){return active.filter(p=>p.team===t);}
 function rightPlayer(t){return teamPlayers(t).find(p=>p.lane===rightLane(t))||teamPlayers(t)[0];}
-function scoreUI(){ if(mode==='practice'){$('s0').textContent=practiceHits;$('s1').textContent=practiceAttempts;$('v0').textContent='Successful';$('v1').textContent='Attempts';$('call').textContent='Practice';$('format').textContent=drill==='mixed'?'Mixed feeds':drill[0].toUpperCase()+drill.slice(1);return;} $('s0').textContent=score[0];$('s1').textContent=score[1];$('v0').textContent=serverTeam===0?'Serving':'';$('v1').textContent=serverTeam===1?'Serving':'';$('call').textContent=score[serverTeam]+'–'+score[1-serverTeam]+(mode==='doubles'?'–'+serveNumber:'');$('format').textContent=(mode==='doubles'?'Doubles':'Singles')+' · 11';}
+function scoreUI(){ if(mode==='practice'){$('s0').textContent=practiceHits;$('s1').textContent=practiceAttempts;$('v0').textContent='Successful';$('v1').textContent='Attempts';$('call').textContent='Practice';$('format').textContent=drill==='mixed'?'Mixed feeds':drill[0].toUpperCase()+drill.slice(1);updateBackWallScore();return;} $('s0').textContent=score[0];$('s1').textContent=score[1];$('v0').textContent=serverTeam===0?'Serving':'';$('v1').textContent=serverTeam===1?'Serving':'';$('call').textContent=score[serverTeam]+'–'+score[1-serverTeam]+(mode==='doubles'?'–'+serveNumber:'');$('format').textContent=(mode==='doubles'?'Doubles':'Singles')+' · 11';updateBackWallScore();}
 function newMatch(){hideCourtResult();resetFocus();document.body.classList.remove('launch','match-ended');$('arcadeMenu').hidden=true;audioUnlock();mode=$('mode').value;difficulty=+$('difficulty').value;aiStyle=$('style').value;drill=$('drill').value;PACE=+$('pace').value;practiceHits=practiceAttempts=0;receiverBall=null;receiverId=null;players=names.map((name,id)=>({id,name,team:id<2?0:1,lane:(id%2===0?1:-1)*sign(id<2?0:1),x:0,y:0,vx:0,vy:0}));active=players.filter(p=>mode==='doubles'||p.id===0||p.id===2);if(mode==='practice')players[2].name='Machine';score=[0,0];serverTeam=0;serverId=0;serveNumber=mode==='doubles'?2:1;rally=0;best=0;aim=null;queued=null;cancelCharge();swingAt=-10;keys.clear();stick.id=null;stick.x=stick.y=0;paused=false;manualUntil=0;$('knob').style.transform='translate(-50%,-50%)';$('overlay').hidden=true;$('pause').textContent='Pause';resetServe();resize();}
 function resetServe(){earlyReturn=null;cueKey="";cueOptions=null;for(const p of players)clearAIPrep(p);if(mode==='practice'){resetPractice();return;}cancelCharge();swingAt=-10;phase='serve';ball=null;shotCount=0;rally=0;aim=null;queued=null;lastHitter=serverId;const srv=players[serverId];if(mode==='singles'){for(const p of active)p.lane=rightLane(p.team)*(score[p.team]%2===0?1:-1);srv.lane=rightLane(serverTeam)*(score[serverTeam]%2===0?1:-1);teamPlayers(1-serverTeam)[0].lane=-srv.lane;}
 for(const p of active){const serving=p.team===serverTeam,receiver=p.team!==serverTeam&&p.lane===-srv.lane;p.x=p.lane*4.8;p.y=sign(p.team)*(p.id===serverId?23.0:receiver?21.5:serving?21:8.5);p.vx=p.vy=p.mvX=p.mvY=p.speed=p.moveX=p.moveY=0;p.motionAt=-1;p.swingAt=-10;p.volleyMomentumUntil=0;p.splitAt=-100;p.recoverUntil=0;p.feedbackAt=-10;}serveAt=clock+0.9;scoreUI();setStatus(serverId===0?'Your serve · hold, aim, release':`${srv.name} to serve`);syncPads();}
@@ -663,7 +665,6 @@ function segment2(c,a,b,color,width=1){c.strokeStyle=color;c.lineWidth=width;c.b
 function courtLine(c,x1,y1,x2,y2){segment2(c,ground(x1,y1),ground(x2,y2),'#ecf3fc',1.35);}
 function buildLayers(){for(const l of [courtLayer,envLayer,netLayer]){l.width=Math.ceil(canvas.width*LW/W);l.height=Math.ceil(canvas.height*LH/H);}const ec=envLayer.getContext('2d');ec.setTransform(canvas.width/W,0,0,canvas.height/H,PAD_X*canvas.width/W,PAD_Y*canvas.height/H);
  ec.fillStyle='#163164';ec.fillRect(-PAD_X,-PAD_Y,LW,LH);
- ec.fillStyle='#ffffff';ec.font='900 11px system-ui';ec.textAlign='center';ec.fillText('PICKLEBALL TOURNAMENTS',W/2,44);
  ec.fillStyle='#2a2f3d';ec.fillRect(-PAD_X,56,LW,25);ec.fillStyle='#4f586b';ec.fillRect(-PAD_X,55,LW,2);
  ec.fillStyle='#1c488f';ec.fillRect(-PAD_X,81,LW,H+PAD_Y-81);
  softEnv.width=Math.max(1,Math.round(envLayer.width/7));softEnv.height=Math.max(1,Math.round(envLayer.height/7));softEnv.getContext('2d').drawImage(envLayer,0,0,softEnv.width,softEnv.height);
@@ -715,8 +716,8 @@ function tap3D(e,r){if(!renderer3d||canvas3d.hidden)return null;const rc=new THR
 // v7.2: Pro TV Broadcast 3D Renderer — low behind-the-baseline broadcast camera,
 // tournament blue acrylic court with stencils/decals, truss net with end banners,
 // stadium sponsor walls & floral planters, and athletic pro-proportion players.
-let scene3d=null,renderer3d=null,camera3d=null,actors3d=new Map(),ball3d=null,ballGlow3d=null,marker3d=[],pulse3d=[],tmpV=null,previewDots=null,aimRing=null,trail3d=null,trailHist=[],last3dResize='';
-let camPos3d=new THREE.Vector3(0,21.5,38.5),camLook3d=new THREE.Vector3(0,1.4,-2.5);
+let scene3d=null,renderer3d=null,camera3d=null,actors3d=new Map(),ball3d=null,ballGlow3d=null,marker3d=[],markerDots3d=[],pulse3d=[],tmpV=null,previewDots=null,aimRing=null,trail3d=null,trailHist=[],last3dResize='',arenaWallCanvas=null,arenaWallTexture=null;
+let camPos3d=new THREE.Vector3(0,21.5,38.5),camLook3d=new THREE.Vector3(0,.9,-2.5);
 const canvas3d=$('court3d'),DEPTH3D=1;
 const z3=v=>v*DEPTH3D;
 
@@ -778,6 +779,49 @@ function makeDecalTexture(drawFn,w=512,h=256){
  const c=document.createElement('canvas');c.width=w;c.height=h;
  drawFn(c.getContext('2d'),w,h);
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+}
+
+function drawArenaWallScore(c,w,h){
+ const g=c.createLinearGradient(0,0,0,h);
+ g.addColorStop(0,'#132952');g.addColorStop(.55,'#19366b');g.addColorStop(1,'#162f5e');
+ c.fillStyle=g;c.fillRect(0,0,w,h);
+ for(const bx of [w*.24,w*.5,w*.76]){
+  const bg=c.createRadialGradient(bx,h*.35,20,bx,h*.35,340);
+  bg.addColorStop(0,'rgba(120,175,255,.12)');bg.addColorStop(1,'rgba(25,54,107,0)');
+  c.fillStyle=bg;c.fillRect(0,0,w,h);
+ }
+ c.textAlign='center';c.textBaseline='middle';
+ c.fillStyle='rgba(241,248,255,.82)';c.font='800 34px system-ui';
+ c.fillText('DINKMAXXING ARCADE',w*.5,86);
+ const x=205,y=132,pw=w-410,ph=270;
+ c.fillStyle='rgba(5,13,29,.86)';c.strokeStyle='rgba(220,239,255,.55)';c.lineWidth=5;
+ c.beginPath();if(c.roundRect)c.roundRect(x,y,pw,ph,22);else c.rect(x,y,pw,ph);c.fill();c.stroke();
+ c.fillStyle='rgba(255,255,255,.10)';c.fillRect(w*.445,y+28,w*.11,ph-56);
+ c.font='800 42px system-ui';c.fillStyle='#a1f5a5';c.fillText('YOU',w*.285,y+75);
+ c.font='900 132px system-ui';c.fillStyle='#efffe9';c.fillText(String(mode==='practice'?practiceHits:score[0]),w*.285,y+198);
+ c.font='800 42px system-ui';c.fillStyle='#ff9696';c.fillText(mode==='practice'?'ATTEMPTS':'RIVALS',w*.715,y+75);
+ c.font='900 132px system-ui';c.fillStyle='#fff0ed';c.fillText(String(mode==='practice'?practiceAttempts:score[1]),w*.715,y+198);
+ const call=mode==='practice'?'PRACTICE':`${score[serverTeam]}–${score[1-serverTeam]}${mode==='doubles'?'–'+serveNumber:''}`;
+ c.font='900 66px system-ui';c.fillStyle='#f4f8ff';c.fillText(call,w*.5,y+150);
+ c.font='700 28px system-ui';c.fillStyle='#c5d5eb';c.fillText(mode==='practice'?(drill==='mixed'?'MIXED FEEDS':drill.toUpperCase()):`${mode.toUpperCase()} · PLAY TO 11`,w*.5,y+220);
+ if(mode!=='practice'){
+  c.font='700 21px system-ui';c.fillStyle='#d3f18f';
+  c.fillText(serverTeam===0?'● SERVING':'',w*.285,y+244);
+  c.fillText(serverTeam===1?'● SERVING':'',w*.715,y+244);
+ }
+}
+function updateBackWallScore(){
+ if(!arenaWallCanvas||!arenaWallTexture)return;
+ drawArenaWallScore(arenaWallCanvas.getContext('2d'),arenaWallCanvas.width,arenaWallCanvas.height);
+ arenaWallTexture.needsUpdate=true;
+}
+function drawBackWallScore2D(){
+ const left=mode==='practice'?practiceHits:score[0],right=mode==='practice'?practiceAttempts:score[1];
+ ctx.save();ctx.fillStyle='rgba(5,14,31,.91)';ctx.strokeStyle='rgba(231,244,255,.72)';ctx.lineWidth=1.2;
+ ctx.beginPath();if(ctx.roundRect)ctx.roundRect(44,13,272,49,8);else ctx.rect(44,13,272,49);ctx.fill();ctx.stroke();
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='800 8px system-ui';ctx.fillStyle='#d3f18f';ctx.fillText('DINKMAXXING ARCADE',180,24);
+ ctx.font='900 20px system-ui';ctx.fillStyle='#efffe9';ctx.fillText(`${left}   –   ${right}`,180,46);
+ ctx.restore();
 }
 
 function init3D(){
@@ -905,28 +949,10 @@ function init3D(){
   }
 
   // Deep Championship Navy Arena Back Wall with tournament sponsor graphics
-  const arenaWallTex=makeDecalTexture((c,w,h)=>{
-   const g=c.createLinearGradient(0,0,0,h);
-   g.addColorStop(0,'#132952');g.addColorStop(.55,'#19366b');g.addColorStop(1,'#162f5e');
-   c.fillStyle=g;c.fillRect(0,0,w,h);
-   // Subtle vertical stadium spotlight beams
-   for(const bx of [w*0.24,w*0.5,w*0.76]){
-    const bg=c.createRadialGradient(bx,h*0.35,20,bx,h*0.35,340);
-    bg.addColorStop(0,'rgba(120,175,255,0.12)');
-    bg.addColorStop(1,'rgba(25,54,107,0)');
-    c.fillStyle=bg;c.fillRect(0,0,w,h);
-   }
-   c.fillStyle='rgba(255,255,255,0.92)';
-   c.font='900 72px system-ui';c.textAlign='center';c.textBaseline='middle';
-   c.fillText('DINKMAXXING',w*0.21,h*0.48);
-   c.fillText('PRO TOUR',w*0.79,h*0.48);
-   // Center circular tournament crest ("pt / pickleball tournaments")
-   c.strokeStyle='rgba(255,255,255,0.92)';c.lineWidth=10;
-   c.beginPath();c.ellipse(w*0.5,h*0.35,105,64,0,0,Math.PI*2);c.stroke();
-   c.font='italic 900 84px system-ui';c.fillText('pt',w*0.5,h*0.35);
-   c.font='800 54px system-ui';c.fillText('pickleball',w*0.5,h*0.56);
-   c.font='700 34px system-ui';c.fillText('tournaments',w*0.5,h*0.68);
+  arenaWallTexture=makeDecalTexture((c,w,h)=>{
+   arenaWallCanvas=c;drawArenaWallScore(c,w,h);
   },2048,512);
+  const arenaWallTex=arenaWallTexture;
   const backWall=new THREE.Mesh(new THREE.PlaneGeometry(76,18),new THREE.MeshBasicMaterial({map:arenaWallTex}));
   backWall.position.set(0,8.8,-33.5);scene3d.add(backWall);
 
@@ -994,8 +1020,10 @@ function init3D(){
 
   // Bounce target rings & impact ripples
   for(let i=0;i<2;i++){
-   const ring=new THREE.Mesh(new THREE.RingGeometry(.55,.82,40),new THREE.MeshBasicMaterial({color:i?'#63ecff':'#ffe838',side:THREE.DoubleSide,transparent:true,opacity:.92}));
-   ring.rotation.x=-Math.PI/2;ring.position.y=.04;scene3d.add(ring);marker3d.push(ring);
+   const ring=new THREE.Mesh(new THREE.RingGeometry(.52,.94,48),new THREE.MeshBasicMaterial({color:i?'#63ecff':'#ffe838',side:THREE.DoubleSide,transparent:true,opacity:.96,depthWrite:false}));
+   ring.rotation.x=-Math.PI/2;ring.position.y=.055;scene3d.add(ring);marker3d.push(ring);
+   const dot=new THREE.Mesh(new THREE.CircleGeometry(.22,28),new THREE.MeshBasicMaterial({color:i?'#63ecff':'#ffe838',transparent:true,opacity:.9,depthWrite:false,side:THREE.DoubleSide}));
+   dot.rotation.x=-Math.PI/2;dot.position.y=.058;scene3d.add(dot);markerDots3d.push(dot);
    const pulse=new THREE.Mesh(new THREE.RingGeometry(.75,.95,40),new THREE.MeshBasicMaterial({color:i?'#63ecff':'#ffe838',side:THREE.DoubleSide,transparent:true,opacity:0}));
    pulse.rotation.x=-Math.PI/2;pulse.position.y=.045;scene3d.add(pulse);pulse3d.push(pulse);
   }
@@ -1215,7 +1243,7 @@ function render3D(now){
  const focusZ=b?clamp(z3(b.y)*0.09,-1.8,1.8):0;
  const zoomPulse=focusVisual*1.6;
  const desiredPos=new THREE.Vector3(focusX,baseHeight-zoomPulse,baseDist-zoomPulse);
- const desiredLook=new THREE.Vector3(focusX*0.60,1.35,focusZ-2.4);
+ const desiredLook=new THREE.Vector3(focusX*0.60,.9,focusZ-2.4);
  camPos3d.lerp(desiredPos,0.08);
  camLook3d.lerp(desiredLook,0.10);
  camera3d.position.copy(camPos3d);
@@ -1267,14 +1295,16 @@ function render3D(now){
 
  const marks=[b?.firstBounce,b?.secondBounce];
  marker3d.forEach((m,i)=>{
-  const e=marks[i],p=pulse3d[i];
-  if(e&&clock-e.at<.75){
-   const u=(clock-e.at)/.75;
-   m.visible=true;m.position.set(e.x,.04,z3(e.y));
-   m.scale.setScalar(1+u*1.4);m.material.opacity=(1-u)*.9;
-   p.visible=true;p.position.set(e.x,.045,z3(e.y));
-   p.scale.setScalar(1+u*2.8);p.material.opacity=(1-u)*(1-u)*.55;
-  }else{m.visible=false;p.visible=false;}
+  const e=marks[i],p=pulse3d[i],dot=markerDots3d[i],age=e?Math.max(0,clock-e.at):Infinity;
+  const keep=!!e&&(i===0||age<1.6);
+  if(keep){
+   const u=Math.min(1,age/.72),pulse=1+Math.sin(Math.min(age,1.2)*Math.PI*2.2)*.035;
+   m.visible=true;m.position.set(e.x,.055,z3(e.y));
+   m.scale.setScalar((i===0?1.16:1.02)*pulse);m.material.opacity=i===0?.98:Math.max(0,1-age/1.6)*.92;
+   dot.visible=true;dot.position.set(e.x,.058,z3(e.y));dot.material.opacity=i===0?.9:Math.max(0,1-age/1.6)*.82;
+   p.visible=age<.95;p.position.set(e.x,.06,z3(e.y));
+   p.scale.setScalar(1+u*2.5);p.material.opacity=(1-u)*(1-u)*.62;
+  }else{m.visible=false;dot.visible=false;p.visible=false;}
  });
 
  if(preview3d&&hold){
@@ -1296,13 +1326,15 @@ function render(now=performance.now()){
  ctx.save();ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
  ctx.translate(CX,CY);ctx.scale(cameraZoom,cameraZoom);ctx.translate(-CX,-CY);
  const [sx,sy]=smashShake(ball);ctx.translate(sx,sy);
- cachedLayer(softEnv);cachedLayer(courtLayer);
+ cachedLayer(softEnv);drawBackWallScore2D();cachedLayer(courtLayer);
  const b=displayBall();
  if(b){
-  const marks=[b.firstBounce?{...b.firstBounce,col:'#ffe462'}:null,b.secondBounce?{...b.secondBounce,col:'#7ae8ff'}:null].filter(Boolean);
+  const marks=[b.firstBounce?{...b.firstBounce,col:'#ffe462',first:true}:null,b.secondBounce?{...b.secondBounce,col:'#7ae8ff',first:false}:null].filter(Boolean);
   for(const m of marks){
-   const age=clock-m.at;if(age<0||age>.72)continue;const u=age/.72,sc=depthScale(m.y),x=px(m.x,m.y),y=py(m.y);
-   ctx.save();ctx.globalAlpha=1-u;ctx.strokeStyle=m.col;ctx.lineWidth=1.8;ctx.beginPath();ctx.ellipse(x,y,(3+13*u)*sc,(1.5+6.5*u)*sc,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+   const age=clock-m.at;if(age<0||(!m.first&&age>1.6))continue;const u=Math.min(1,age/.72),sc=depthScale(m.y),x=px(m.x,m.y),y=py(m.y);
+   ctx.save();ctx.globalAlpha=m.first?.98:Math.max(0,1-age/1.6);ctx.fillStyle=m.col;ctx.strokeStyle=m.col;ctx.lineWidth=2.7;
+   ctx.beginPath();ctx.ellipse(x,y,Math.max(6,10+5*u)*sc,Math.max(3.2,4+3*u)*sc,0,0,Math.PI*2);ctx.stroke();
+   ctx.globalAlpha*=.8;ctx.beginPath();ctx.arc(x,y,2.8*sc,0,Math.PI*2);ctx.fill();ctx.restore();
   }
  }
  if(aim&&phase==='rally'){ctx.save();ctx.strokeStyle='#ffffffb8';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(px(aim.x,aim.y),py(aim.y),10,6.5,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
@@ -1370,7 +1402,10 @@ window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys.delete(k);i
 window.addEventListener('blur',()=>{cancelCharge();clearMovement();});document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelCharge();clearMovement();}});
 function togglePause(){if(phase==='menu'||phase==='over')return;cancelCharge();clearMovement();paused=!paused;$('overlay').hidden=!paused;$('pause').textContent=paused?'Resume':'Pause';if(paused){$('menuTitle').textContent='Paused';$('menuText').textContent='Adjust match settings or resume.';$('start').textContent='Restart match';$('resume').hidden=false;$('arcadeMenu').hidden=false;}}
 function returnToMenu(){cancelCharge();clearMovement();paused=true;phase='menu';ball=null;aim=null;queued=null;document.body.classList.remove('match-ended');document.body.classList.add('launch');$('overlay').hidden=false;$('menuTitle').textContent='Skibidinks';$('start').textContent='Start match';$('resume').hidden=true;$('arcadeMenu').hidden=true;setStatus('Choose a match to begin');}
+function returnToQueue(){cancelCharge();clearMovement();const handler=window.arcadeReturnToQueue||window.arcadeQueue?.returnToQueue||window.arcadeOnline?.returnToQueue;if(typeof handler==='function'){handler();return;}const event=new CustomEvent('arcade:return-to-queue',{bubbles:true,cancelable:true,detail:{source:'arcade'}});const notHandled=document.dispatchEvent(event);if(notHandled)returnToMenu();}
 $('pause').addEventListener('click',togglePause);
+$('queueNav').addEventListener('click',returnToQueue);
+$('queueMenu').addEventListener('click',returnToQueue);
 $('resume').addEventListener('click',togglePause);
 $('arcadeMenu').addEventListener('click',returnToMenu);
 $('start').addEventListener('click',newMatch);
